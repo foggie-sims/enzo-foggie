@@ -59,6 +59,7 @@ int MakeFieldConservative(field_type field);
 static int FieldTypeIsExtraColour(int type)
 {
   return ((type >= DustDensity && type <= DustDensityCarbonaceous) ||
+          type == MetalDensityOther ||
           FieldTypeIsMetalChemistrySpecies(type));
 }
 
