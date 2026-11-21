@@ -171,6 +171,7 @@ OBJS_CONFIG_LIB = \
 	DetermineSEDParameters.o \
     	DistributeFeedbackZone.o \
         DoubleMachInitialize.o \
+        DustSilicateComposition.o \
         E_ColumnFormat.o \
         ealFloat.o \
         ealInt.o \
@@ -636,6 +637,7 @@ OBJS_CONFIG_LIB = \
 	Grid_SetMinimumSupport.o \
 	Grid_SetNewParticleIndex.o \
 	Grid_SetParticleMassFlaggingField.o \
+        Grid_SettleGrainDeficit.o \
 	Grid_ShearingBoxInitializeGrid.o \
         Grid_ShearingBox2DInitializeGrid.o \
         Grid_ShearingBoxStratifiedInitializeGrid.o \
