@@ -333,6 +333,18 @@ int ReadAllData(char *name, HierarchyEntry *TopGrid, TopGridData &MetaData,
     
   } /* Setting External Boundary */
 
+  /* Metadata-only reads retain the on-disk field list. Register the
+     migrated field once the grids and external boundary have been read. */
+  if (LoadGridDataAtStart && UseDustSpeciesTrack &&
+      Exterior->ReturnFieldNum(MetalDensityOther) < 0) {
+    int types[MAX_NUMBER_OF_BARYON_FIELDS];
+    TopGrid->GridData->ReturnFieldType(types);
+    int nfields = TopGrid->GridData->ReturnNumberOfBaryonFields();
+    if (FindField(MetalDensityOther, types, nfields) >= 0 &&
+        Exterior->AddField(MetalDensityOther) == FAIL)
+      ENZO_FAIL("Error adding Metal_Density_Other to the external boundary.");
+  }
+
   /* Read StarParticle data. */
  
   if (ReadStarParticleData(fptr, Hfile_id, log_fptr) == FAIL) {

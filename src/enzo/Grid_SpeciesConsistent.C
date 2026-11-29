@@ -133,10 +133,10 @@ int grid::SpeciesConsistent(float *MetalPointer)
 
 /* Restart from a dump written before Metal_Density_Other existed: add the
    field on every processor (AddFields allocates only on the owner, and the
-   boundary gets it in Group_ReadAllData) and seed it on the owner with
+   boundary gets it in the restart reader) and seed it on the owner with
    max(metal - elements, 0), so the six gas-metal reservoirs partition
    Metal_Density from the restart on. Any mismatch already in the dump is
-   frozen into it here. Both Group_ReadGrid readers call this.
+   frozen into it here. Packed and unpacked grid readers call this.
 
    The readers accept a dump that fills every slot but the scratch one
    (BaryonField[NumberOfBaryonFields]). Adding a field to such a dump would

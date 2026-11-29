@@ -41,6 +41,31 @@ int ExternalBoundary::AddField(int FieldType)
   boundary_type *bt_buffer0, *bt_buffer1;
 #endif
 
+  /* A migrated gas-metal reservoir inherits the boundary condition of
+     the bulk metal field, including its residual abundance on inflow. */
+  const bool otherMetal = (FieldType == MetalDensityOther);
+  int source = 0, elements[5];
+  if (otherMetal) {
+    if (NumberOfBaryonFields >= MAX_NUMBER_OF_BARYON_FIELDS)
+      ENZO_FAIL("No external boundary slot for Metal_Density_Other.");
+#ifdef OOC_BOUNDARY
+    /* AddField cannot extend existing on-disk boundary type/value arrays. */
+    if (!SimpleConstantBoundary || ExternalBoundaryValueIO)
+      ENZO_FAIL("Migrating stored dust boundaries requires an in-memory boundary build.");
+#else
+    source = ReturnFieldNum(Metallicity);
+    if (source < 0)
+      ENZO_FAIL("Missing bulk metal boundary for Metal_Density_Other.");
+    const int types[5] = {MetalDensityCarbon, MetalDensityOxygen,
+                          MetalDensityMagnesium, MetalDensitySilicon, MetalDensityIron};
+    for (int q = 0; q < 5; q++) {
+      elements[q] = ReturnFieldNum(types[q]);
+      if (elements[q] < 0)
+        ENZO_FAIL("Missing element boundary for Metal_Density_Other.");
+    }
+#endif
+  }
+
   ifield = NumberOfBaryonFields;
   BoundaryFieldType[ifield] = FieldType;
 
@@ -97,7 +122,18 @@ int ExternalBoundary::AddField(int FieldType)
 	/* assign boundary of the new field the same as the first field */
 
 	for (j = 0; j < size; j++)
-	  BoundaryType[ifield][dim][i][j] = BoundaryType[0][dim][i][j];
+	  BoundaryType[ifield][dim][i][j] = BoundaryType[source][dim][i][j];
+
+        if (otherMetal && BoundaryValue[source][dim][i] != NULL) {
+          BoundaryValue[ifield][dim][i] = new float[size];
+          for (j = 0; j < size; j++) {
+            float elementSum = 0;
+            for (int q = 0; q < 5; q++)
+              elementSum += BoundaryValue[elements[q]][dim][i][j];
+            BoundaryValue[ifield][dim][i][j] =
+              max(BoundaryValue[source][dim][i][j] - elementSum, (float) 0);
+          }
+        }
 
       }   // end of loop over dims
 #endif /* OOC_BOUNDARY */

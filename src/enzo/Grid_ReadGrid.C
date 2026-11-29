@@ -571,6 +571,11 @@ int grid::ReadGrid(FILE *fptr, int GridID, char DataFilename[],
     }//processor
     }
 
+    /* Old unpacked dumps store the five named elements. Append Other
+       after reading the on-disk fields, just as in the packed readers. */
+    if (this->AddOtherMetalField() == FAIL)
+      ENZO_FAIL("Error migrating Metal_Density_Other in an unpacked dump.");
+
   }  // end read baryon fields
  
   /* 3) Read particle info */
