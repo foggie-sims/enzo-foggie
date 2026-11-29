@@ -1995,6 +1995,9 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
   MaximumGravityRefinementLevel =
     min(MaximumGravityRefinementLevel, MaximumRefinementLevel);
 
+  if (StarMakerH2Crit && STARMAKE_METHOD(NORMAL_STAR) && MultiSpecies < 2)
+    ENZO_FAIL("StarMakerH2Crit requires an H2 density field (MultiSpecies >= 2).");
+
   /* If MultiSpecies < 2, we can't simulate Pop III star formation */
 
   if (MultiSpecies < 2 && STARMAKE_METHOD(POP3_STAR)) {

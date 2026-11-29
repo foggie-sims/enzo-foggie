@@ -177,7 +177,6 @@ c
       R_PREC   dvx, dvy, dvz
       R_PREC   divvel2, curlvel2
       R_PREC   alpha, betaprime
-      R_PREC   thish2frac, h2mass
       R_PREC   sndspdC
       R_PREC   isosndsp2, starmass, starfraction, starfactor
       R_PREC   dustmass
@@ -198,7 +197,6 @@ c
       do k=1+ibuff,nz-ibuff
          do j=1+ibuff,ny-ibuff
             do i=1+ibuff,nx-ibuff
-               thish2frac = 1
 c
 c              1) is this finest level of refinement?
 c
@@ -265,18 +263,8 @@ c
                   if (alpha .ge. 1) goto 10
                endif
 c
-c              7) have enough H2?
+c              Choose the gas mass fraction that forms stars.
 c
-               if (h2crit .eq. 1) then
-                  h2mass = h2(i,j,k) * d(i,j,k) * d1 * dx**3 / SolarMass
-                  if (h2mass .lt. smthresh) goto 10
-                  thish2frac = h2(i,j,k)
-               endif
-c
-c              8) Check to see if star is above threshold (given
-c                 in units of M_solar)
-c
-
                if (tindsf .eq. 1) then
                   starfraction = masseff
                   tdyn = mintdyn*yr_s/t1
@@ -285,6 +273,15 @@ c
                   tdyn = max(tdyn, mintdyn*yr_s/t1)
                endif
 
+c
+c              With molecular star formation, apply the efficiency to
+c              the molecular gas. Use this same fraction for the mass
+c              threshold, the particle, and every field removed below.
+c
+               if (h2crit .eq. 1) then
+                  starfraction = starfraction * h2(i,j,k)
+                  if (starfraction .le. 0._RKIND) goto 10
+               endif
 c
 c  13 Nov. 2002:  stochastic star formation has been turned OFF by
 c    bwo, since the algorithm is a bit suspect.  This encourages
@@ -321,8 +318,7 @@ c
                if (usedust .eq. 1) dustmass = starfraction*dust(i,j,k)
 c
                ii = ii + 1
-               mp(ii)  = starfraction * thish2frac * d(i,j,k)
-     &                 + dustmass
+               mp(ii)  = starfraction * d(i,j,k) + dustmass
                if (iminit .eq. 1) then
                   minit(ii) = mp(ii)
                endif
