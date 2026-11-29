@@ -763,13 +763,13 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
   /* Convert the species densities into fractional densities (i.e. divide
      by total baryonic density).  At the end we will multiply by the new
      density so that species fractions are maintained. The Grackle metal
-     chemistry species are included, so star formation removes them with
-     the gas and feedback can add ejecta to them as fractions. */
+     chemistry species are included while that network is active, so star
+     formation removes them with the gas and feedback adds ejecta as fractions. */
  
   for (field = 0; field < NumberOfBaryonFields; field++)
     if ((FieldType[field] >= ElectronDensity && FieldType[field] <= ExtraType1) ||
 	FieldType[field] == MetalSNIaDensity || FieldType[field] == MetalSNIIDensity ||
-	FieldTypeIsMetalChemistrySpecies(FieldType[field]))
+	(UseMetalChemistry && FieldTypeIsMetalChemistrySpecies(FieldType[field])))
 #ifdef EMISSIVITY
       /* 
          it used to be set to  FieldType[field] < GravPotential if Geoffrey's Emissivity0
@@ -2502,7 +2502,7 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
   for (field = 0; field < NumberOfBaryonFields; field++) {
     if ((FieldType[field] >= ElectronDensity && FieldType[field] <= ExtraType1) ||
 	FieldType[field] == MetalSNIaDensity || FieldType[field] == MetalSNIIDensity ||
-	FieldTypeIsMetalChemistrySpecies(FieldType[field])) {
+	(UseMetalChemistry && FieldTypeIsMetalChemistrySpecies(FieldType[field]))) {
 #ifdef EMISSIVITY
       /* 
          it used to be set to  FieldType[field] < GravPotential if Geoffrey's Emissivity0
