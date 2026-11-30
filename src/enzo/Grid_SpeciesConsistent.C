@@ -235,7 +235,7 @@ int SpeciesConsistentReport(FLOAT Time, int CycleNumber)
                 "reflux_n_floored reflux_created\n");
       fprintf(fp, "%"ISYM" %.10"GSYM" %.0f %.6e %.0f %.0f %.0f %.6e "
               "%.6e %.6e %.0f %.0f %.0f %.0f %.0f %.6e %.6e %.0f %.6e\n",
-              CycleNumber, Time,
+              CycleNumber, (double) Time,
               total[0], total[1], total[2], total[3], total[4], total[5],
               total[6], total[7], total[8], total[9], total[10], total[11],
               total[12], total[13], total[14], total[15], total[16]);
