@@ -1618,7 +1618,7 @@ c
       if (imetal .eq. 1_IKIND .and. itracksrc .eq. 1_IKIND) then
          ZIIc = metalSNII(ic,jc,kc)
          ZIac = metalSNIa(ic,jc,kc)
-         if (useAGB .eq. 1_IKIND) ZAGBc = metalAGB(ic,jc,kc)
+         ZAGBc = metalAGB(ic,jc,kc)
       endif
 c
 c     Density moved into each receiving cell, and the fraction of the
@@ -1682,10 +1682,9 @@ c     Update all metal fractions as a mass-weighted mix
                         metalSNIa(ic+i,jc+j,kc+k) =
      &                            (dold*metalSNIa(ic+i,jc+j,kc+k)
      &                            + dmove*ZIac)/dnew
-                        if (useAGB .eq. 1_IKIND)
-     &                     metalAGB(ic+i,jc+j,kc+k) =
-     &                              (dold*metalAGB(ic+i,jc+j,kc+k)
-     &                              + dmove*ZAGBc)/dnew
+                        metalAGB(ic+i,jc+j,kc+k) =
+     &                            (dold*metalAGB(ic+i,jc+j,kc+k)
+     &                            + dmove*ZAGBc)/dnew
                      endif
                   endif
 c     Finally update the density in this cell itself
@@ -2234,7 +2233,7 @@ c                 Put same cap on other metal fields
                      if (metalSNIa(ic+i,jc+j,kc+k) .gt. 0.95_RKIND)
      &                 metalSNIa(ic+i,jc+j,kc+k) = 0.95_RKIND
 c                 Dilute AGB metal field by the amount of non-AGB mass
-                     if (useAGB .eq. 1_IKIND) metalAGB(ic+i,jc+j,kc+k) = 
+                     metalAGB(ic+i,jc+j,kc+k) = 
      &                 (metalAGB(ic+i,jc+j,kc+k)*d(ic+i,jc+j,kc+k))
      &                 / (d(ic+i,jc+j,kc+k) + delta_mass)
                   endif
