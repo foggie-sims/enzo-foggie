@@ -583,9 +583,11 @@ int grid::Group_ReadGrid(FILE *fptr, int GridID, HDF5_hid_t file_id,
   //      (MyProcessorNumber == ProcessorNumber)) {
 
   /* Species-tracked dust: dumps written before Metal_Density_Other existed
-     lack it; add it (all processors) and seed it (owner). */
+     lack it; add it (all processors) and seed it (owner). Only when the
+     baryon fields are read: a particles-only read (enzo -F) keeps the
+     field list of the dump, as the unpacked reader does. */
 
-  if (UseDustSpeciesTrack)
+  if (UseDustSpeciesTrack && ReadData && !ReadParticlesOnly)
     this->AddOtherMetalField();
 
   /* Compute Flux quantities */
