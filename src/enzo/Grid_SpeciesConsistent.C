@@ -35,6 +35,7 @@
 ************************************************************************/
 
 #include <stdio.h>
+#include <cmath>
 #include "ErrorExceptions.h"
 #include "macros_and_parameters.h"
 #include "typedefs.h"
@@ -87,10 +88,10 @@ int grid::SpeciesConsistent(float *MetalPointer)
       for (i = GridStartIndex[0]; i <= GridEndIndex[0]; i++) {
         n = (k*GridDimension[1] + j)*GridDimension[0] + i;
         M = MetalPointer[n];
-        int bad = !isfinite(M);
+        int bad = !std::isfinite(M);
         for (q = 0; q < 6; q++) {
           v[q] = f[q][n];
-          if (!isfinite(v[q])) bad = TRUE;
+          if (!std::isfinite(v[q])) bad = TRUE;
         }
         if (bad) {
           SCAccum[3] += 1;
