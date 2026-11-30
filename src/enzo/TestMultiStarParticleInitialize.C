@@ -245,8 +245,12 @@ int TestMultiStarParticleInitialize(FILE *fptr, FILE *Outfptr, HierarchyEntry &T
   if (DualEnergyFormalism)
     DataLabel[count++] = GEName;
   DataLabel[count++] = Vel1Name;
-  DataLabel[count++] = Vel2Name;
-  DataLabel[count++] = Vel3Name;
+  /* the y and z velocities exist under the conditions of
+     grid::InitializeUniformGrid */
+  if (MetaData.TopGridRank > 1 || HydroMethod > 2)
+    DataLabel[count++] = Vel2Name;
+  if (MetaData.TopGridRank > 2 || HydroMethod > 2)
+    DataLabel[count++] = Vel3Name;
   if (TestProblemData.MultiSpecies) {
     DataLabel[count++] = ElectronName;
     DataLabel[count++] = HIName;
