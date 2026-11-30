@@ -262,6 +262,71 @@ int GetUnits(float *DensityUnits, float *LengthUnits,
 // Character strings
  
 char outfilename[] = "amr.out";
+
+
+/* Name the dust, metal chemistry and tracer fluid fields of a new problem
+   from their field types.
+
+   A problem initializer names its fields by counting them in the order in
+   which its grid routine created them. grid::InitializeUniformGrid creates
+   the dust fields, the metal chemistry species and the tracer fluids for
+   every problem built on it, but none of those initializers names the dust
+   fields or the species, and those that name the tracer fluids count them
+   straight after the metal fields. Such a run stopped at its first data
+   dump ("Error creating dataset (null)") or, in one and two dimensions,
+   where three velocities are named, wrote the first such field as a
+   velocity. The type of a field identifies it wherever it is, so the names
+   are set from the types here, once, for every problem type. A field that
+   its initializer named correctly gets the same name again. */
+
+static void SetDustChemistryAndTracerLabels(grid *Grid)
+{
+  static const struct { int Type; const char *Label; } Named[] = {
+    {DustDensity,               "Dust_Density"},
+    {SNeRate,                   "SNe_Rate"},
+    {MetalDensityCarbon,        "Metal_Density_Carbon"},
+    {MetalDensityOxygen,        "Metal_Density_Oxygen"},
+    {MetalDensityMagnesium,     "Metal_Density_Magnesium"},
+    {MetalDensitySilicon,       "Metal_Density_Silicon"},
+    {MetalDensityIron,          "Metal_Density_Iron"},
+    {DustDensityMgSilicate,     "Dust_Density_MgSilicate"},
+    {DustDensityFeSilicate,     "Dust_Density_FeSilicate"},
+    {DustDensityCarbonaceous,   "Dust_Density_Carbonaceous"},
+    {MetalDensityOther,         "Metal_Density_Other"},
+    {TracerFluidField01Density, "TracerFluid01"},
+    {TracerFluidField02Density, "TracerFluid02"},
+    {TracerFluidField03Density, "TracerFluid03"},
+    {TracerFluidField04Density, "TracerFluid04"},
+    {TracerFluidField05Density, "TracerFluid05"},
+    {TracerFluidField06Density, "TracerFluid06"},
+    {TracerFluidField07Density, "TracerFluid07"},
+    {TracerFluidField08Density, "TracerFluid08"}
+  };
+  const int NumberNamed = sizeof(Named) / sizeof(Named[0]);
+  int FieldTypes[MAX_NUMBER_OF_BARYON_FIELDS], NumberOfFields, field, n;
+
+  if (Grid == NULL)
+    return;
+  NumberOfFields = Grid->ReturnNumberOfBaryonFields();
+  Grid->ReturnFieldType(FieldTypes);
+
+  for (field = 0; field < NumberOfFields; field++) {
+
+    for (n = 0; n < NumberNamed; n++)
+      if (FieldTypes[field] == Named[n].Type)
+        DataLabel[field] = (char *) Named[n].Label;
+
+    /* Eleven of the species types are also field types of Simon Glover's
+       network, which is named by the problem that uses it, so these names
+       are set only when the fields are the metal chemistry species. */
+
+    if (UseMetalChemistry)
+      for (n = 0; n < NUM_METAL_CHEMISTRY_SPECIES; n++)
+        if (FieldTypes[field] == MetalChemistrySpeciesTypes[n])
+          DataLabel[field] = (char *) MetalChemistrySpeciesLabels[n];
+
+  }
+}
  
  
  
@@ -793,6 +858,11 @@ int InitializeNew(char *filename, HierarchyEntry &TopGrid,
   if (ret == FAIL) {
     ENZO_FAIL("Error in problem initialization.");
   }
+
+  /* Name the dust, metal chemistry and tracer fluid fields from their
+     field types, whatever order the initializer assumed. */
+
+  SetDustChemistryAndTracerLabels(TopGrid.GridData);
  
   /* Do some error checking */
  
