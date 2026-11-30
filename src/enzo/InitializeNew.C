@@ -858,11 +858,6 @@ int InitializeNew(char *filename, HierarchyEntry &TopGrid,
   if (ret == FAIL) {
     ENZO_FAIL("Error in problem initialization.");
   }
-
-  /* Name the dust, metal chemistry and tracer fluid fields from their
-     field types, whatever order the initializer assumed. */
-
-  SetDustChemistryAndTracerLabels(TopGrid.GridData);
  
   /* Do some error checking */
  
@@ -877,6 +872,12 @@ int InitializeNew(char *filename, HierarchyEntry &TopGrid,
 	       "MAX_NUMBER_OF_BARYON_FIELDS (%"ISYM").\n", 
 	       nFields, MAX_NUMBER_OF_BARYON_FIELDS)
   }
+
+  /* Name the dust, metal chemistry and tracer fluid fields from their
+     field types, whatever order the initializer assumed. This comes after
+     the check above, so that a field list that is too long stops there. */
+
+  SetDustChemistryAndTracerLabels(TopGrid.GridData);
 
   PrintMemoryUsage("1st Initialization done");
 
