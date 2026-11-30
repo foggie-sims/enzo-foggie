@@ -55,12 +55,14 @@ int MakeFieldConservative(field_type field);
    species-resolved dust model's element and dust fields, and Grackle's
    metal chemistry species. Without this they get no flux correction while
    Metal_Density does, so they drift away from it at every refinement
-   boundary. */
+   boundary. The metal chemistry species share their field types with
+   Simon Glover's network, so they count only while UseMetalChemistry is
+   on: a run with the Glover fields alone is corrected as before. */
 static int FieldTypeIsExtraColour(int type)
 {
   return ((type >= DustDensity && type <= DustDensityCarbonaceous) ||
           type == MetalDensityOther ||
-          FieldTypeIsMetalChemistrySpecies(type));
+          (UseMetalChemistry && FieldTypeIsMetalChemistrySpecies(type)));
 }
 
 int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
