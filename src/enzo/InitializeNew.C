@@ -265,19 +265,9 @@ char outfilename[] = "amr.out";
 
 
 /* Name the dust, metal chemistry and tracer fluid fields of a new problem
-   from their field types.
-
-   A problem initializer names its fields by counting them in the order in
-   which its grid routine created them. grid::InitializeUniformGrid creates
-   the dust fields, the metal chemistry species and the tracer fluids for
-   every problem built on it, but none of those initializers names the dust
-   fields or the species, and those that name the tracer fluids count them
-   straight after the metal fields. Such a run stopped at its first data
-   dump ("Error creating dataset (null)") or, in one and two dimensions,
-   where three velocities are named, wrote the first such field as a
-   velocity. The type of a field identifies it wherever it is, so the names
-   are set from the types here, once, for every problem type. A field that
-   its initializer named correctly gets the same name again. */
+   from their field types. Problem initializers name their fields by
+   counting them, and those built on grid::InitializeUniformGrid leave
+   these out or miscount them. */
 
 static void SetDustChemistryAndTracerLabels(grid *Grid)
 {
@@ -316,9 +306,8 @@ static void SetDustChemistryAndTracerLabels(grid *Grid)
       if (FieldTypes[field] == Named[n].Type)
         DataLabel[field] = (char *) Named[n].Label;
 
-    /* Eleven of the species types are also field types of Simon Glover's
-       network, which is named by the problem that uses it, so these names
-       are set only when the fields are the metal chemistry species. */
+    /* Eleven species types are shared with Simon Glover's network, whose
+       fields are named by the problem that uses it. */
 
     if (UseMetalChemistry)
       for (n = 0; n < NUM_METAL_CHEMISTRY_SPECIES; n++)
@@ -874,8 +863,7 @@ int InitializeNew(char *filename, HierarchyEntry &TopGrid,
   }
 
   /* Name the dust, metal chemistry and tracer fluid fields from their
-     field types, whatever order the initializer assumed. This comes after
-     the check above, so that a field list that is too long stops there. */
+     field types, after the check above. */
 
   SetDustChemistryAndTracerLabels(TopGrid.GridData);
 

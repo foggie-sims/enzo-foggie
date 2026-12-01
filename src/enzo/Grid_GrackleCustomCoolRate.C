@@ -133,9 +133,8 @@ int grid::GrackleCustomCoolRate(int rank, int *dim, float *cool_rate,
   /* set up the my_fields */
   grackle_field_data my_fields;
 
-  /* NULL every field pointer first so that fields Enzo does not supply
-     (e.g. the metal species or the RT metal rates) are never left
-     uninitialized. */
+  /* NULL every field pointer first, so that a field Enzo does not supply
+     is never left uninitialized. */
   gr_initialize_field_data(&my_fields);
 
   /* This routine builds Grackle fields from the caller's scalar arrays and

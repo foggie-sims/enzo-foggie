@@ -252,8 +252,8 @@ void lcaperfInitialize (int max_level);
 void my_exit(int status);
 void PrintMemoryUsage(char *str);
 
-/* Check the initialized fields, after any legacy restart fields have been added
-   and before cooling or hydro can use them. */
+/* Check the initialized fields, after any legacy restart fields have been
+   added and before cooling or hydro can use them. */
 static void CheckDustMetalFields(LevelHierarchyEntry *levels[])
 {
   if (!UseDustSpeciesTrack)

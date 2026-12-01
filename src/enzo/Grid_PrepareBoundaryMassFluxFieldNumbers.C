@@ -104,8 +104,9 @@ int grid::PrepareBoundaryMassFluxFieldNumbers(){
   if (Galaxy2ColourNum != -1) BoundaryMassFluxFieldNumbers[count++] = Galaxy2ColourNum;
   if (DustDensityNum   != -1) BoundaryMassFluxFieldNumbers[count++] = DustDensityNum;
 
-  /* Species-resolved dust tracking: 5 gas-phase elements + 3 dust species
-     (the bulk and silicate dust sums are not carried as fields). */
+  /* Species-resolved dust tracking: 5 gas-phase elements, the other metals
+     and 3 dust species (the bulk and silicate dust sums are not carried as
+     fields). */
   if (UseDustSpeciesTrack) {
     int MetalCNum  = FindField(MetalDensityCarbon,     FieldType, NumberOfBaryonFields);
     int MetalONum  = FindField(MetalDensityOxygen,     FieldType, NumberOfBaryonFields);

@@ -6,11 +6,9 @@
 /  date:       November 2026
 /
 /  PURPOSE: Returns the mass fractions of Mg, Fe, Si and O, in that order,
-/    in Mg-silicate (Mg2SiO4) and Fe-silicate (Fe2SiO4) grains. With the
-/    species-resolved dust model they are the ones Grackle's grain growth
-/    and destruction use, so every Enzo routine that moves mass between
-/    the grain fields and the gas-phase element fields agrees with Grackle
-/    element by element. Carbonaceous grains are pure carbon.
+/    in Mg-silicate (Mg2SiO4) and Fe-silicate (Fe2SiO4) grains: the ones
+/    Grackle's grain growth and destruction use with the species-resolved
+/    dust model. Carbonaceous grains are pure carbon.
 /
 ************************************************************************/
 

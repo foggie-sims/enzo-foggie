@@ -1,25 +1,16 @@
 /***********************************************************************
 /
-/  GRID CLASS (A GRAIN DEFICIT LEFT BY THE FLUX CORRECTION IS PAID BY THE
-/              GAS-PHASE METALS THE GRAINS ARE MADE OF)
+/  GRID CLASS (PAY A GRAIN DEFICIT LEFT BY THE FLUX CORRECTION)
 /
 /  written by: Harrison Lo
 /  date:       November 2026
 /
 /  PURPOSE: With FluxCorrection = 2 each colour is corrected with its own
 /    flux difference, and the correction can take more of a field out of a
-/    coarse cell than the cell holds: the coarse step put mass into the
-/    cell that the fine steps say never crossed the face, and by the time
-/    of the correction part of it has moved on to other cells or been
-/    changed by the chemistry. Setting such a field to the colour floor
-/    adds the missing mass.
-/
-/    For the grains that mass need not be created. Each element is
-/    conserved as gas plus grains, and Grackle moves mass between a grain
-/    field and the gas-phase fields of its elements (and with them
-/    Metal_Density and the gas density, which holds the gas-phase metals
-/    but not the dust). So a cell that owes more grains than it holds pays
-/    the rest from the gas phase:
+/    coarse cell than the cell holds. Setting such a field to the colour
+/    floor creates the missing mass. For the grains that is not needed:
+/    each element is conserved as gas plus grains, so a cell that owes
+/    more grains than it holds pays the rest from the gas phase:
 /
 /      1. A grain field left at or below zero is set to the colour floor.
 /         The mass that takes is its deficit.
@@ -31,23 +22,14 @@
 /      3. Metal_Density is set to the sum of its six components, and the
 /         gas density loses the mass the elements gave.
 /
-/    This is exact where the grains are missing because the chemistry
-/    returned them to the gas after the hydro step. Elsewhere it moves
-/    the missing mass from the gas phase to the grains instead of
-/    creating it.
-/
 /    A component that its own correction left at or below zero is floored
 /    in the same pass. With the bulk dust model (one Dust_Density field,
 /    no species) the deficit is paid by Metal_Density.
 /
 /    Called by grid::CorrectForRefinedFluxes on the cells it corrected,
-/    after the faces are back in primitive form, so the velocity and the
-/    specific energy of the cell are kept, as in Grackle's dust update.
-/
-/    Counters are kept per process (density x cell volume in code units)
-/    and reported in SpeciesConsistent.out by SpeciesConsistentReport.
-/    They include cells covered by subgrids, which the projection then
-/    overwrites, so they are upper limits for the leaf cells.
+/    after the faces are back in primitive form. The counters are kept
+/    per process and written to SpeciesConsistent.out by
+/    SpeciesConsistentReport.
 /
 ************************************************************************/
 

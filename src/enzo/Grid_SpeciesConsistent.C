@@ -1,36 +1,25 @@
 /***********************************************************************
 /
-/  GRID CLASS (METAL_DENSITY IS THE SUM OF THE SIX GAS-PHASE METAL RESERVOIRS)
+/  GRID CLASS (SET METAL_DENSITY TO THE SUM OF ITS SIX COMPONENTS)
 /
 /  written by: Harrison Lo
 /  date:       October 2026
-/  modified1:  November 2026. Metal_Density is derived from the six
-/              reservoirs; they are no longer rescaled to it.
 /
 /  PURPOSE: With UseDustSpeciesTrack the gas-phase metals are carried
 /    twice: as Metal_Density and as the five element fields plus
 /    Metal_Density_Other (N, Ne, S, ...). Grackle's dust update infers the
 /    untracked metals as max(M - E, 0), so a cell whose elements E exceed
-/    M = Metal_Density would create metal. The six reservoirs are the
-/    record: before each Grackle call M is set to their sum, so the
-/    elements can never exceed it and no reservoir is rescaled. M is then
-/    capped at 90% of the gas density, as GrackleWrapper caps every metal
-/    field, and where that cap bites the six are scaled down with M.
+/    M = Metal_Density would create metal. Before each Grackle call M is
+/    set to the sum of the six. M is then capped at 90% of the gas
+/    density, as GrackleWrapper caps every metal field, and where the cap
+/    applies the six are scaled down with M.
 /
-/    The PPM sweeps keep M equal to the sum themselves
-/    (ConsistentMetalColourFluxes.C), so this call covers what acts
-/    between the last sweep and the chemistry and should change little.
-/    A large change means some other operation moves Metal_Density
-/    without the six, and that operation is what needs fixing.
-/
-/    A negative reservoir is zeroed and counted; a cell with a non-finite
-/    metal field is left alone and counted.
-/
-/    The changes are accumulated per process (density x cell volume in
-/    code units, over every grid including cells covered by subgrids) and
-/    written to SpeciesConsistent.out by SpeciesConsistentReport at each
-/    data dump, with the counters of the sweeps and of the flux
-/    correction (grid::SettleGrainDeficit).
+/    A negative component is zeroed and counted; a cell with a non-finite
+/    metal field is left alone and counted. The counters are summed over
+/    all grids and written to SpeciesConsistent.out at each data dump
+/    (SpeciesConsistentReport), with those of the sweeps
+/    (ConsistentMetalColourFluxes.C) and of the flux correction
+/    (grid::SettleGrainDeficit).
 /
 ************************************************************************/
 
@@ -133,16 +122,9 @@ int grid::SpeciesConsistent(float *MetalPointer)
 }
 
 /* Restart from a dump written before Metal_Density_Other existed: add the
-   field on every processor (AddFields allocates only on the owner, and the
-   boundary gets it in the restart reader) and seed it on the owner with
-   max(metal - elements, 0), so the six gas-metal reservoirs partition
-   Metal_Density from the restart on. Any mismatch already in the dump is
-   frozen into it here. Packed and unpacked grid readers call this.
-
-   The readers accept a dump that fills every slot but the scratch one
-   (BaryonField[NumberOfBaryonFields]). Adding a field to such a dump would
-   move the scratch slot past the end of the field arrays, so the capacity
-   is checked first, as it is when the fields are first created. */
+   field on every processor and seed it on the owner with
+   max(metal - elements, 0). The capacity is checked first, because the
+   readers accept a dump that fills every slot but the scratch one. */
 
 int grid::AddOtherMetalField()
 {

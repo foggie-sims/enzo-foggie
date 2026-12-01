@@ -2,6 +2,9 @@
 /
 /  GRACKLE METAL CHEMISTRY SPECIES (metal_chemistry = 1)
 /
+/  written by: Harrison Lo
+/  date:       November 2026
+/
 /  PURPOSE: Ordered list of the 19 metal species evolved by Grackle's
 /           non-equilibrium C/O/Si network, in Grackle's own order
 /           (src/clib/field_data_evolved_species.def). Eleven species

@@ -770,8 +770,8 @@ gradient force to gravitational force for one-zone collapse test. */
 
    int ComputeLocalStellarRadiation();
 
-/* Set the metal density to the sum of the five element fields and
-   Metal_Density_Other before a Grackle call (species-tracked dust). */
+/* Species-resolved dust tracking: set the metal density to the sum of the
+   five element fields and Metal_Density_Other before a Grackle call. */
 
    int SpeciesConsistent(float *MetalPointer);
 

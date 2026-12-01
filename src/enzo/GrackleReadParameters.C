@@ -108,7 +108,7 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
   char line[MAX_LINE_LENGTH];
   char *dummy = new char[MAX_LINE_LENGTH];
   dummy[0] = 0;
-  Eint32 FileMetalChemistry = -1;   /* %d target: Enzo's int is 64-bit in integers-64 builds */
+  Eint32 FileMetalChemistry = -1;   /* read with %d */
 
 
 #ifdef USE_GRACKLE
@@ -203,9 +203,8 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
     ret += sscanf(line, "dust_growth_clumping_nH_max = %lf",
                   &grackle_data->dust_growth_clumping_nH_max);
 
-    /* Grackle non-equilibrium metal chemistry. metal_chemistry itself is
-       mapped from the Enzo flag UseMetalChemistry below, because Enzo has
-       to allocate the 19 species fields; a bare metal_chemistry line is
+    /* Grackle non-equilibrium metal chemistry. metal_chemistry is set from
+       the Enzo flag UseMetalChemistry below; a metal_chemistry line is
        read only so that a mismatch can be reported. */
     ret += sscanf(line, "metal_chemistry = %d", &FileMetalChemistry);
     ret += sscanf(line, "tabulated_cooling_minimum_temperature = %lf",
@@ -289,11 +288,9 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
     if (grackle_data->dust_model != 1) {
       ENZO_FAIL("UseDustSpeciesTrack = 1 requires dust_model = 1.\n");
     }
-    /* The six gas-phase metal components are the record and Metal_Density
-       is derived from them (ConsistentMetalColourFluxes.C), so metal that a
-       star routine adds to or takes from Metal_Density alone would be lost
-       or created. Only star method 0 (star_maker2, star_feedback2) updates
-       the six. */
+    /* Metal_Density is the sum of its six components
+       (ConsistentMetalColourFluxes.C), and only star method 0 (star_maker2,
+       star_feedback2) updates the six. */
     if ((StarParticleCreation != 0 &&
          StarParticleCreation != (1 << NORMAL_STAR)) ||
         (StarParticleFeedback != 0 &&
@@ -302,17 +299,14 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
       ENZO_FAIL("UseDustSpeciesTrack = 1 requires star method 0 without "
                 "tabular yields (StarParticleCreation and "
                 "StarParticleFeedback 0 or 1, StarFeedbackUseTabularYields "
-                "= 0): the other star routines do not update the six metal "
-                "components that Metal_Density is derived from.\n");
+                "= 0).\n");
     }
   }
 #endif
 
-  /* Grackle metal chemistry: the species fields are allocated by Enzo, so
-     the network is switched on with UseMetalChemistry rather than with the
-     Grackle parameter. The network needs the tabulated metal cooling above
-     ~1e4 K, H2 (it contains H2 reactions), and the tracked gas-phase C, O
-     and Si element fields from which Grackle re-derives the species sums. */
+  /* Grackle metal chemistry is switched on with UseMetalChemistry, because
+     Enzo allocates the species fields. The network needs metal cooling, H2
+     and the gas-phase C, O and Si element fields. */
   if (FileMetalChemistry > 0 && !UseMetalChemistry) {
     ENZO_FAIL("metal_chemistry is set from the Enzo flag UseMetalChemistry; "
               "use UseMetalChemistry = 1 instead of metal_chemistry = 1.\n");

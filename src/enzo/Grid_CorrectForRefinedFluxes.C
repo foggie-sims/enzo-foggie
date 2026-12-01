@@ -51,13 +51,10 @@ int CosmologyComputeExpansionFactor(FLOAT time, FLOAT *a, FLOAT *dadt);
 int MakeFieldConservative(field_type field); 
 
 /* Passive mass fields outside the ElectronDensity..ExtraType1 colour range
-   that must be corrected like Metal_Density: the dust density, the
-   species-resolved dust model's element and dust fields, and Grackle's
-   metal chemistry species. Without this they get no flux correction while
-   Metal_Density does, so they drift away from it at every refinement
-   boundary. The metal chemistry species share their field types with
-   Simon Glover's network, so they count only while UseMetalChemistry is
-   on: a run with the Glover fields alone is corrected as before. */
+   that are corrected like Metal_Density: the dust density, the element
+   and dust fields of species-resolved dust tracking, and Grackle's metal
+   chemistry species. The species share their field types with Simon
+   Glover's network, so they count only while UseMetalChemistry is on. */
 static int FieldTypeIsExtraColour(int type)
 {
   return ((type >= DustDensity && type <= DustDensityCarbonaceous) ||
@@ -824,12 +821,10 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
             }
           }
         
-	  /* FluxCorrection = 2 corrects the colours directly, which can leave
-	     one non-positive. Undoing every field of the cell instead would
-	     also drop its gas, metal and momentum corrections, so each colour
-	     is dealt with on its own. Grains first take what they lack from
-	     the gas-phase metals they are made of (grid::SettleGrainDeficit);
-	     a colour that is still non-positive is set to the colour floor. */
+	  /* FluxCorrection = 2 can leave a colour non-positive. Grains first
+	     take what they lack from the gas-phase metals they are made of
+	     (grid::SettleGrainDeficit); a colour that is still non-positive is
+	     set to the colour floor. */
 
 	  if (FluxCorrection == 2 && Coordinate == Cartesian) {
 	    if (this->SettleGrainDeficit(Start, End, Offset,

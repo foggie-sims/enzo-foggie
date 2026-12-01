@@ -2,12 +2,14 @@
 /
 /  GRID CLASS (CHECK THAT MORE BARYON FIELDS CAN BE ADDED)
 /
+/  written by: Harrison Lo
+/  date:       November 2026
+/
 /  PURPOSE: Fail with a clear message before FieldType[] / BaryonField[]
 /           would be written past MAX_NUMBER_OF_BARYON_FIELDS. One slot
 /           past NumberOfBaryonFields must stay free because it is used
 /           as scratch space (e.g. the refinement flag field in
-/           StarParticleHandler); this is the rule InitializeNew enforces
-/           after the fact, applied here before the writes happen.
+/           StarParticleHandler).
 /
 /  RETURNS:
 /    SUCCESS (or throws via ENZO_VFAIL)

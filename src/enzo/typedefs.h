@@ -239,9 +239,9 @@ const field_type
   O2IIDensity   = 131,
 
   /* dust_species_track = 1: gas-phase metals other than the five tracked
-     elements (N, Ne, S, ...). C, O, Mg, Si, Fe and this field are the
-     record of the gas-phase metals; Metallicity is kept equal to their sum
-     (ConsistentMetalColourFluxes.C, grid::SpeciesConsistent). */
+     elements (N, Ne, S, ...). Metallicity is kept equal to the sum of C,
+     O, Mg, Si, Fe and this field (ConsistentMetalColourFluxes.C,
+     grid::SpeciesConsistent). */
   MetalDensityOther = 132,
 
   FieldUndefined  = 133;

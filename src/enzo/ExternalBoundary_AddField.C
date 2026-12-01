@@ -41,7 +41,7 @@ int ExternalBoundary::AddField(int FieldType)
   boundary_type *bt_buffer0, *bt_buffer1;
 #endif
 
-  /* A migrated gas-metal reservoir inherits the boundary condition of
+  /* Metal_Density_Other, added on restart, takes the boundary condition of
      the bulk metal field, including its residual abundance on inflow. */
   const bool otherMetal = (FieldType == MetalDensityOther);
   int source = 0, elements[5];

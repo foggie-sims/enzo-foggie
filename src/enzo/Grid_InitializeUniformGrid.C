@@ -446,7 +446,8 @@ int grid::InitializeUniformGrid(float UniformDensity,
 }
 
 /* Seed from the current gas and metal profiles, including ghost zones.
-   Problems that replace the uniform profiles call this again before projection. */
+   Problems that replace the uniform profiles call this again before
+   projection. */
 void grid::InitializeDustAndMetalSpecies()
 {
   if (!UseDustDensityField && !UseDustSpeciesTrack)
@@ -493,7 +494,8 @@ void grid::InitializeDustAndMetalSpecies()
       neutral[elements[e].neutralSpecies] = component;
   }
 
-  // Start C, O and Si as neutral atoms. All other network species start at the floor.
+  // Start C, O and Si as neutral atoms. All other network species start
+  // at the floor.
   if (UseMetalChemistry) {
     int species[NUM_METAL_CHEMISTRY_SPECIES];
     IdentifyMetalChemistrySpeciesFields(species);

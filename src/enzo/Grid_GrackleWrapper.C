@@ -146,9 +146,9 @@ int grid::GrackleWrapper()
     ENZO_FAIL("Metal cooling is on, but no metal field present.");
   }
 
-  /* Species-tracked dust derives the metal density from its six components
-     (grid::SpeciesConsistent below); a separate SN_Colour metal field would
-     be left out of that sum. */
+  /* With species-resolved dust tracking the metal density is the sum of
+     its six components (grid::SpeciesConsistent below), which would leave
+     out a separate SN_Colour field. */
   if (UseDustSpeciesTrack && SNColourNum != -1)
     ENZO_FAIL("UseDustSpeciesTrack = 1 cannot be used with an SN_Colour field.\n");
 
@@ -171,9 +171,9 @@ int grid::GrackleWrapper()
       MetalPointer = BaryonField[SNColourNum];
   } // ENDELSE both metal types
 
-  /* Species-tracked dust: the metal density Grackle sees is the sum of C,
-     O, Mg, Si, Fe and the other metals. grid::SpeciesConsistent also
-     applies the cap below, scaling the six down with the metal density. */
+  /* Species-resolved dust tracking: the metal density Grackle sees is the
+     sum of C, O, Mg, Si, Fe and the other metals. grid::SpeciesConsistent
+     also applies the cap below, scaling the six down with it. */
   if (UseDustSpeciesTrack && MetalPointer != NULL)
     if (this->SpeciesConsistent(MetalPointer) == FAIL)
       ENZO_FAIL("Error in grid->SpeciesConsistent.\n");
@@ -231,9 +231,8 @@ int grid::GrackleWrapper()
   /* set up grackle fields object */
   grackle_field_data my_fields;
 
-  /* NULL every field pointer first so that fields Enzo does not supply
-     (e.g. the metal species or the RT metal rates) are never left
-     uninitialized. */
+  /* NULL every field pointer first, so that a field Enzo does not supply
+     is never left uninitialized. */
   gr_initialize_field_data(&my_fields);
 
   my_fields.grid_rank = (Eint32) GridRank;

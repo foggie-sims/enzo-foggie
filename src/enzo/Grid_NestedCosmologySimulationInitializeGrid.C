@@ -755,12 +755,9 @@ int grid::NestedCosmologySimulationInitializeGrid(
         }
       }
 
-      /* Grackle metal chemistry: seed the gas-phase C, O and Si budgets as the
-         neutral atoms C I, O I and Si I from the tracked element fields and start
-         every other species at tiny_number. Grackle's make_consistent rescales
-         the C-, O- and Si-bearing species to the element totals on every call,
-         so the sums must match here; the network and the UV background then set
-         the ionization and molecular state. */
+      /* Grackle metal chemistry: start C, O and Si as the neutral atoms C I,
+         O I and Si I, equal to their element fields, and every other species
+         at tiny_number. */
       if (UseMetalChemistry && ReadData) {
         for (isp = 0; isp < NUM_METAL_CHEMISTRY_SPECIES; isp++)
           for (i = 0; i < size; i++)

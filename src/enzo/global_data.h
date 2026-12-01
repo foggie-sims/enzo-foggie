@@ -469,18 +469,16 @@ EXTERN float InitialDustToGasRatio;
 EXTERN int UseSNeRateField;
 
 /* Species-resolved dust tracking (dust_species_track = 1 in Grackle).
-   When enabled, allocates 5 gas-phase element fields (C, O, Mg, Si, Fe) as
-   subsets of Metallicity, plus 3 dust species fields (Mg-silicate,
-   Fe-silicate, carbonaceous). */
+   When enabled, allocates 5 gas-phase element fields (C, O, Mg, Si, Fe)
+   and Metal_Density_Other for the other metals, which add up to
+   Metallicity, plus 3 dust species fields (Mg-silicate, Fe-silicate,
+   carbonaceous). */
 EXTERN int UseDustSpeciesTrack;
 
 /* Grackle non-equilibrium metal chemistry (metal_chemistry = 1): the
-   19-species C/O/Si network, which is also where the C I / O I
-   photo-ionization and CO / OH / H2O photo-dissociation rates of the UV
-   background act. When enabled, Enzo allocates and advects the 19 species
-   fields listed in MetalChemistrySpecies.h and passes them to Grackle.
-   Requires UseDustSpeciesTrack = 1 (Grackle takes the gas-phase C, O and
-   Si budgets from the tracked element fields) and MultiSpecies >= 2. */
+   19-species C/O/Si network. When enabled, Enzo allocates and advects the
+   species fields listed in MetalChemistrySpecies.h and passes them to
+   Grackle. Requires UseDustSpeciesTrack = 1 and MultiSpecies >= 2. */
 EXTERN int UseMetalChemistry;
 
 /* Canonical MW diffuse-ISM split of bulk dust into species, used to seed

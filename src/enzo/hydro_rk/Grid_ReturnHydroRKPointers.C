@@ -144,11 +144,9 @@ int grid::ReturnHydroRKPointers(float **Prim, bool ReturnMassFractions)
   if (SNColourNum      != -1) Prim[nfield++] = BaryonField[SNColourNum];
   if (DustDensityNum   != -1) Prim[nfield++] = BaryonField[DustDensityNum];
 
-  /* Species-resolved dust tracking: the 6 gas-phase metal reservoirs (C, O,
-     Mg, Si, Fe and the other metals) + 3 dust species (the bulk and
-     silicate dust sums are not carried as fields). Metal_Density is the
-     sum of the six (grid::SpeciesConsistent), so all six must be
-     transported. */
+  /* Species-resolved dust tracking: 5 gas-phase elements, the other metals
+     and 3 dust species (the bulk and silicate dust sums are not carried as
+     fields). */
   if (UseDustSpeciesTrack) {
     int MetalCNum  = FindField(MetalDensityCarbon,     FieldType, NumberOfBaryonFields);
     int MetalONum  = FindField(MetalDensityOxygen,     FieldType, NumberOfBaryonFields);

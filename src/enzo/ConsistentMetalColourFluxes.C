@@ -1,48 +1,29 @@
 /***********************************************************************
 /
-/  CONSISTENT METAL COLOUR FLUXES (species-tracked dust)
+/  CONSISTENT METAL COLOUR FLUXES (SPECIES-RESOLVED DUST TRACKING)
 /
 /  written by: Harrison Lo
 /  date:       October 2026
-/  modified1:  November 2026. The six components are the record and
-/              Metal_Density is their sum; fraction reconstruction with
-/              contact steepening replaces the face rescaling and the
-/              outflow caps.
 /
 /  PURPOSE: With UseDustSpeciesTrack the gas-phase metals are carried as
 /    six component colours (C, O, Mg, Si, Fe and the other metals) next to
 /    Metal_Density. PPM reconstructs every colour on its own, so their
-/    fluxes through a face do not add up, and the components drift away
-/    from the total cell by cell. Here the six components are the record
-/    and Metal_Density is kept equal to their sum. The x, y and z Euler
-/    sweeps each do that in three steps:
+/    fluxes through a face do not add up to the metal flux. The x, y and z
+/    Euler sweeps keep Metal_Density equal to the sum of the six in three
+/    steps:
 /
 /    1. ConsistentMetalDensity, before the reconstruction and again after
 /       the Euler update: Metal_Density is set to the sum of the six on
-/       the whole slice, ghost zones included. The reconstruction then
-/       sees the total the components add up to, whatever interpolation,
-/       flux correction or feedback did to the fields in between.
+/       the whole slice, ghost zones included.
 /
 /    2. ConsistentMetalFaceStates, after inteuler: the six face states are
-/       rebuilt from the mass fractions C/M. Each fraction gets a PPM
-/       profile with intvar's slopes, monotonicity and flattening, and
-/       contact steepening where the fraction jumps sharply but the gas
-/       has no contact of its own (consistent multi-fluid advection,
-/       Plewa & Mueller 1999, A&A 342, 179, section 2.3). The profiles are
-/       traced like inteuler's colours, normalised to sum to one and
-/       multiplied by the metal face state inteuler made, so the six face
-/       states sum to it. Fractions keep a composition front two cells
-/       wide where separately limited densities smear it over five.
-/
-/       Only the steepening of the Plewa & Mueller scheme is used. Its two
-/       flattening steps (next to an extremum, and the coupled one that
-/       makes the fractions sum to one before the trace) cost accuracy on
-/       smooth profiles in 1D advection tests and gained nothing on fronts.
+/       rebuilt from PPM profiles of the mass fractions C/M, with the
+/       contact steepening of consistent multi-fluid advection (Plewa &
+/       Mueller 1999, A&A 342, 179, section 2.3), and scaled so that they
+/       sum to the metal face state.
 /
 /    3. ConsistentMetalColourFluxes, after the Riemann solve: the metal
-/       flux becomes the sum of the six component fluxes, so the Euler
-/       update and the flux correction move exactly the metal that the
-/       components move.
+/       flux is set to the sum of the six component fluxes.
 /
 /    grid::SpeciesConsistent repeats step 1 on the whole grid before every
 /    Grackle call. The counters below go to SpeciesConsistent.out with its
@@ -142,8 +123,8 @@ static double Sign(double x) { return x > 0 ? 1 : (x < 0 ? -1 : 0); }
 static double Clip(double x) { return max(0.0, min(1.0, x)); }
 
 /* intvar's interpolation coefficients for cells a-2..b+2 on a possibly
-   non-uniform dx: c[0], c[1] weight the centred slope and c[2]..c[5] build
-   the edge value from the two neighbouring means and slopes. */
+   non-uniform dx: c[0], c[1] weight the centered slope and c[2]..c[5] build
+   the edge value from the two neighboring means and slopes. */
 
 static void ProfileCoefficients(const float *dx, int a, int b,
                                 std::vector<double> c[6])
@@ -176,7 +157,7 @@ static void SecondDerivative(const double *q, const float *dx, int a, int b,
 
 /* PPM's contact-steepening strength in cell i (Colella & Woodward 1984,
    eq. 1.17, as in intvar): zero unless the second derivative changes sign
-   across the cell and the jump exceeds 1% of the smaller neighbour. */
+   across the cell and the jump exceeds 1% of the smaller neighbor. */
 
 static double SteepeningStrength(const double *q, const float *dx,
                                  const double *d2, int i)
@@ -223,7 +204,7 @@ static void FractionProfiles(const double *q, const float *rho, const float *p,
     const double *y = q + s*n;
     double *l = left + s*n, *r = right + s*n;
 
-    /* Monotonised (van Leer) slopes and the edge values between cells. */
+    /* Monotonized (van Leer) slopes and the edge values between cells. */
 
     for (int i = a-2; i <= b+2; i++) {
       double plus = y[i+1] - y[i], minus = y[i] - y[i-1];
@@ -243,7 +224,7 @@ static void FractionProfiles(const double *q, const float *rho, const float *p,
     /* Contact steepening: where the fraction jumps by more than three
        quarters of the change over the five-cell stencil, keeps its sense
        on both sides and the gas has no contact, move the edge values
-       towards those extrapolated from the neighbours. */
+       towards those extrapolated from the neighbors. */
 
     SecondDerivative(y, dx, a, b, &d2[0]);
     for (int i = a-1; i <= b+1; i++) {
@@ -260,7 +241,7 @@ static void FractionProfiles(const double *q, const float *rho, const float *p,
     }
 
     /* intvar's order: monotonicity, shock flattening, then edge values
-       bounded by the neighbouring means. */
+       bounded by the neighboring means. */
 
     for (int i = a-1; i <= b+1; i++) {
       double t1 = (r[i] - y[i])*(y[i] - l[i]);
@@ -289,7 +270,7 @@ static void FractionProfiles(const double *q, const float *rho, const float *p,
 }
 
 /* Step 2: face states of the six from their reconstructed fractions,
-   normalised to the metal face state. js..je are the 0-based rows the
+   normalized to the metal face state. js..je are the 0-based rows the
    sweep computes. Returns FAIL on invalid input (non-finite or negative
    values, non-positive gas density or pressure) and where the traced
    fractions do not sum to a positive number; a single negative traced

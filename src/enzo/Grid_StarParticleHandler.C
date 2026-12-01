@@ -598,8 +598,9 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
 			      float dtLevelAbove, float TopGridTimeStep)
 {
 
-  /* Clear stellar feedback when that feedback pass is off. Otherwise Grackle reapplies
-     the last stored (e.g. restart) events at every chemistry call. */
+  /* Clear stellar feedback when that feedback pass is off. Otherwise
+     Grackle reapplies the last stored (e.g. restart) events at every
+     chemistry call. */
 
   if (UseSNeRateField && MyProcessorNumber == ProcessorNumber &&
       NumberOfBaryonFields > 0 &&
@@ -763,8 +764,7 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
   /* Convert the species densities into fractional densities (i.e. divide
      by total baryonic density).  At the end we will multiply by the new
      density so that species fractions are maintained. The Grackle metal
-     chemistry species are included while that network is active, so star
-     formation removes them with the gas and feedback adds ejecta as fractions. */
+     chemistry species are included while that network is active. */
  
   for (field = 0; field < NumberOfBaryonFields; field++)
     if ((FieldType[field] >= ElectronDensity && FieldType[field] <= ExtraType1) ||
@@ -876,12 +876,9 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
   float *DustFePtr  = (DustFeNum  != -1) ? BaryonField[DustFeNum]  : BaryonField[DensNum];
   float *DustCPtr   = (DustCNum   != -1) ? BaryonField[DustCNum]   : BaryonField[DensNum];
 
-  /* Grackle metal chemistry: star_feedback2 receives the 19 species (which
-     are mass fractions here, like the primordial species) packed into one
-     contiguous scratch array, so that it can hold their densities fixed
-     under the ejected mass and add the new gas-phase C, O and Si ejecta to
-     C I, O I and Si I. The array is filled just before the call and copied
-     back right after it. */
+  /* Grackle metal chemistry: star_feedback2 gets the 19 species (mass
+     fractions here, like the primordial species) in one scratch array,
+     filled just before the call and copied back right after it. */
   float *MetalChemScratch = NULL;
   int MetalChemNum[NUM_METAL_CHEMISTRY_SPECIES];
   int NumMetalChemSpecies = NUM_METAL_CHEMISTRY_SPECIES;
@@ -1845,9 +1842,7 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
 
       float DustCondensationEfficiency = 0.15;
       /* Element mass fractions (Mg, Fe, Si, O) of Mg-silicate (Mg2SiO4)
-         and Fe-silicate (Fe2SiO4), the same ones Grackle's grain growth
-         uses, so the gas gives up exactly the elements that condense
-         into SN dust. */
+         and Fe-silicate (Fe2SiO4), the ones Grackle's grain growth uses. */
       float MgSilicateFrac[4], FeSilicateFrac[4];
       DustSilicateComposition(MgSilicateFrac, FeSilicateFrac);
 #if defined(USE_GRACKLE) && defined(GRACKLE_NEW_DUST_MODEL)

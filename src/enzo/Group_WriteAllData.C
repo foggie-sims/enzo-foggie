@@ -995,7 +995,7 @@ int Group_WriteAllData(char *basename, int filenumber,
   twrite1 = MPI_Wtime();
 #endif
 
-  /* Species-tracked dust: write out the metal-consistency counters. */
+  /* Species-resolved dust tracking: write the metal-consistency counters. */
   if (UseDustSpeciesTrack)
     SpeciesConsistentReport(MetaData.Time, MetaData.CycleNumber);
 

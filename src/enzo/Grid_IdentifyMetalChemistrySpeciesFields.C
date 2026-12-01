@@ -2,6 +2,9 @@
 /
 /  GRID CLASS (IDENTIFY THE GRACKLE METAL CHEMISTRY SPECIES FIELDS)
 /
+/  written by: Harrison Lo
+/  date:       November 2026
+/
 /  PURPOSE: Locate the 19 metal species fields evolved by Grackle's
 /           non-equilibrium metal network (metal_chemistry = 1). The
 /           species order is fixed by MetalChemistrySpecies.h. Fails if

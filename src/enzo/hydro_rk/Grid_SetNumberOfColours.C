@@ -69,10 +69,10 @@ int grid::SetNumberOfColours(void)
   if (SNColourNum      != -1) _nc++;
   if (DustDensityNum   != -1) _nc++;
 
-  /* Species-resolved dust tracking: the 6 gas-phase metal reservoirs (C, O,
-     Mg, Si, Fe and the other metals) + 3 dust species (the bulk and
-     silicate dust sums are not carried as fields). The list and its order
-     must match grid::ReturnHydroRKPointers and ReturnOldHydroRKPointers. */
+  /* Species-resolved dust tracking: 5 gas-phase elements, the other metals
+     and 3 dust species (the bulk and silicate dust sums are not carried as
+     fields). The list and its order must match grid::ReturnHydroRKPointers
+     and ReturnOldHydroRKPointers. */
   if (UseDustSpeciesTrack) {
     if (FindField(MetalDensityCarbon,     FieldType, NumberOfBaryonFields) != -1) _nc++;
     if (FindField(MetalDensityOxygen,     FieldType, NumberOfBaryonFields) != -1) _nc++;
@@ -107,7 +107,7 @@ int grid::SetNumberOfColours(void)
 
 
   if (UseDustSpeciesTrack && (HydroMethod == HD_RK || HydroMethod == MHD_RK)) {
-    /* Gas metals include the element reservoirs, and grains are outside the
+    /* Gas metals include the element fields, and grains are outside the
        gas density. Advect each abundance with the mass flux. Their sum is
        not a normalization for either the face or the cell. */
     NColor = NSpecies + _nc;

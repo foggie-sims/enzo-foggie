@@ -217,9 +217,9 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
 			   &dtFixed, &Gamma, &PPMDiffusionParameter,
 			   &PPMFlatteningParameter, diffcoef, flatten);
 
-  /* Species-tracked dust: the six metal components are the record and
-     Metal_Density is their sum. Set it so on the whole slice before the
-     reconstruction (ConsistentMetalColourFluxes.C). */
+  /* Species-resolved dust tracking: set Metal_Density to the sum of its
+     six components on the whole slice before the reconstruction
+     (ConsistentMetalColourFluxes.C). */
 
   double MetalCellVolume = 1.0;
   for (int d = 0; d < GridRank; d++)
@@ -250,9 +250,9 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
 			   wls, wrs, &NumberOfColours, colslice, colls, colrs);
 
-  /* Species-tracked dust: rebuild the six metal-component face states from
-     their reconstructed mass fractions; they then sum to the metal face
-     state. */
+  /* Species-resolved dust tracking: rebuild the six component face states
+     from their reconstructed mass fractions, so that they sum to the metal
+     face state. */
 
   if (UseDustSpeciesTrack && NumberOfColours > 0)
     if (ConsistentMetalFaceStates(colls, colrs, colslice, dslice, pslice, uslice,
@@ -330,8 +330,8 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
 
   } // ENDCASE
 
-  /* Species-tracked dust: the metal flux is the sum of its six component
-     fluxes. */
+  /* Species-resolved dust tracking: the metal flux is the sum of its six
+     component fluxes. */
 
   if (UseDustSpeciesTrack && NumberOfColours > 0)
     if (ConsistentMetalColourFluxes(colf, NumberOfColours, colnum, FieldType,
@@ -350,8 +350,8 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
 		      df, ef, uf, vf, wf, gef, ges,
 		      &NumberOfColours, colslice, colf, &SmallRho);
 
-  /* Species-tracked dust: euler floors each colour on its own, so set
-     Metal_Density to the sum of its six components again. */
+  /* Species-resolved dust tracking: euler floors each colour on its own,
+     so set Metal_Density to the sum of its six components again. */
 
   if (UseDustSpeciesTrack && NumberOfColours > 0)
     if (ConsistentMetalDensity(colslice, NumberOfColours, colnum, FieldType,

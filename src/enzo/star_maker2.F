@@ -103,15 +103,13 @@ c    procnum - processor number (for output)
 c    imetalSNIa - SN Ia metallicity flag (0 - none, 1 - yes)
 c    iminit - whether to store initial mass separately
 c    usedust  - whether the dust density field is present (0 - no, 1 - yes).
-c               Dust is carried outside the gas density, so when it is
-c               present the particle also takes the dust of the gas it
-c               forms from, counted as metal: gas + dust + stars and
-c               their metals are unchanged by star formation.
+c               When present, the particle also takes the dust of the gas
+c               it forms from, counted as metal.
 c    usedustspecies - whether species-resolved dust+metal tracking is on
-c               (0 - no, 1 - yes). When on, the 5 gas-metal species fields
-c               (C, O, Mg, Si, Fe) and 4 dust species fields are scaled
-c               by the same (1 - starfraction) as the gas density, so
-c               per-species mass fractions are preserved.
+c               (0 - no, 1 - yes). When on, the 6 gas-metal fields (C,
+c               O, Mg, Si, Fe, other) and 4 dust species fields are
+c               scaled by the same (1 - starfraction) as the gas density,
+c               so per-species mass fractions are preserved.
 c    usetracer - whether tracer fluids are used
 c    usetracerwithstarform - whether tracer fluids are used in star formation
 c    numtracer - number of tracer fields used (usetracer must be 1)
@@ -561,14 +559,11 @@ c    fmg_sil_dust, ffe_sil_dust - Mg/Fe split within the silicate fraction.
 c    fc_dust    - canonical MW carbonaceous fraction of total dust.
 c    dustcond   - fraction of new metal ejecta condensed into dust
 c               (less in a cell whose ejecta lack an element its dust
-c               mix needs). Dust is carried outside the gas density, so
-c               the gas receives the ejected mass less this part: gas +
-c               dust gain exactly what the particle loses.
+c               mix needs). The gas receives the ejected mass less this
+c               part.
 c    fmgsil_mg..fmgsil_o, ffesil_mg..ffesil_o - Mg, Fe, Si and O mass
 c               fractions of Mg-silicate and Fe-silicate (Grackle's
-c               dust_mg_silicate_f_* and dust_fe_silicate_f_*). The
-c               new dust's C, O, Mg, Si and Fe come out of the same
-c               elements of the ejecta.
+c               dust_mg_silicate_f_* and dust_fe_silicate_f_*).
 c    usesnerate - SN-event field flag (0 - none, 1 - yes). When on,
 c               sne_rate is zeroed at the top of the routine and each
 c               particle's SN-equivalent energy contribution to a cell
@@ -820,13 +815,9 @@ c
 c           Element mass fractions (gd*) of the new dust. With species-
 c           resolved dust it copies the cell's dust mix (Mg-silicate
 c           xmg, Fe-silicate xfe, carbon xc), or the fiducial split in
-c           a cell with no dust yet, and its C, O, Mg, Si and Fe come
-c           out of the same elements of the ejecta: gas plus dust keeps
-c           the ejecta's composition element by element, and the
-c           untracked metals (N, Ne, S, ...) all stay in the gas. If
-c           the ejecta lack an element that mix needs, less dust forms.
-c           Bulk dust has no composition, so it takes an even share of
-c           every element.
+c           a cell with no dust yet. If the ejecta lack an element that
+c           mix needs, less dust forms. Bulk dust has no composition,
+c           so it takes an even share of every element.
 c
                            if (usedustspecies .eq. 1 .and.
      &                         usedust .eq. 1) then

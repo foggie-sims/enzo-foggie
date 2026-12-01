@@ -169,8 +169,6 @@ int TestDoubleStarParticleInitialize(FILE *fptr, FILE *Outfptr, HierarchyEntry &
   if (DualEnergyFormalism)
     DataLabel[count++] = GEName;
   DataLabel[count++] = Vel1Name;
-  /* the y and z velocities exist under the conditions of
-     grid::InitializeUniformGrid */
   if (MetaData.TopGridRank > 1 || HydroMethod > 2)
     DataLabel[count++] = Vel2Name;
   if (MetaData.TopGridRank > 2 || HydroMethod > 2)

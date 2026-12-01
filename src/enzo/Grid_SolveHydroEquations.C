@@ -196,9 +196,9 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
     if (Galaxy2ColourNum != -1) colnum[NumberOfColours++] = Galaxy2ColourNum;
     if (DustDensityNum   != -1) colnum[NumberOfColours++] = DustDensityNum;
 
-    /* Species-resolved dust tracking: 5 gas-phase elements + 3 dust species.
-       The bulk and silicate dust sums are not carried (advection is linear,
-       so advecting the species is equivalent). */
+    /* Species-resolved dust tracking: 5 gas-phase elements, the other metals
+       and 3 dust species. The bulk and silicate dust sums are not carried
+       (advection is linear, so advecting the species is equivalent). */
     if (UseDustSpeciesTrack) {
       int MetalCNum_  = FindField(MetalDensityCarbon,     FieldType, NumberOfBaryonFields);
       int MetalONum_  = FindField(MetalDensityOxygen,     FieldType, NumberOfBaryonFields);
