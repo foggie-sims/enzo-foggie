@@ -252,6 +252,41 @@ void lcaperfInitialize (int max_level);
 void my_exit(int status);
 void PrintMemoryUsage(char *str);
 
+/* Check the initialized fields, after any legacy restart fields have been added
+   and before cooling or hydro can use them. */
+static void CheckDustMetalFields(LevelHierarchyEntry *levels[])
+{
+  if (!UseDustSpeciesTrack)
+    return;
+
+  static const struct { int type; const char *name; } required[] = {
+    {Metallicity,           "Metal_Density"},
+    {MetalDensityCarbon,    "Metal_Density_Carbon"},
+    {MetalDensityOxygen,    "Metal_Density_Oxygen"},
+    {MetalDensityMagnesium, "Metal_Density_Magnesium"},
+    {MetalDensitySilicon,   "Metal_Density_Silicon"},
+    {MetalDensityIron,      "Metal_Density_Iron"},
+    {MetalDensityOther,     "Metal_Density_Other"}
+  };
+  for (int level = 0; level < MAX_DEPTH_OF_HIERARCHY; level++) {
+    for (LevelHierarchyEntry *entry = levels[level]; entry; entry = entry->NextGridThisLevel) {
+      grid *g = entry->GridData;
+      int nfields = g->ReturnNumberOfBaryonFields();
+      if (g->ReturnProcessorNumber() != MyProcessorNumber || nfields == 0)
+        continue;
+      int types[MAX_NUMBER_OF_BARYON_FIELDS];
+      g->ReturnFieldType(types);
+      for (size_t i = 0; i < sizeof(required) / sizeof(required[0]); i++) {
+        if (FindField(required[i].type, types, nfields) < 0) {
+          fprintf(stderr, "UseDustSpeciesTrack = 1 requires %s, missing on level %"ISYM
+                  " on processor %"ISYM".\n", required[i].name, level, MyProcessorNumber);
+          CommunicationAbort(EXIT_FAILURE);
+          exit(EXIT_FAILURE);
+        }
+      }
+    }
+  }
+}
 
 //  ENZO Main Program
 
@@ -647,6 +682,8 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
   }
 
   if (WriteCoolingTimeOnly) {
+    if (OutputCoolingTime != TRUE)
+      CheckDustMetalFields(LevelArray);
     OutputCoolingTimeOnly(ParameterFile, LevelArray, &TopGrid,
 			  MetaData, Exterior
 #ifdef TRANSFER
@@ -757,6 +794,8 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
 #endif /* USE_MPI */
 
   }
+
+  CheckDustMetalFields(LevelArray);
 
 #ifdef ECUDA
   if (UseCUDA) {
