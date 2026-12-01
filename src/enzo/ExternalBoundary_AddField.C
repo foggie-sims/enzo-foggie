@@ -22,9 +22,6 @@
 #include "ExternalBoundary.h"
 #include "Grid.h"
 
-// This routine reads the external boundary from the provided file pointer
-//
-
 /* function prototypes */
 
 int READ_BT(boundary_type *bt_buffer, int field, int dim, int face, int slabsize, 

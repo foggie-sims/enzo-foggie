@@ -90,7 +90,7 @@ c    selfboundcrit - if true, require gas in a cell to be gravitationally bound
 c    thermalcrit - if true, require the gas to be rapidly cooling or have a
 c                  temperature lower than tempthresh
 C    usejeans - use jeans mass check
-c    h2crit - if true, require the H2 fraction to be sufficiently high
+c    h2crit - scale the star-forming gas fraction by the H2 fraction
 c    tempthresh - maximum gas temperature for star formation if thermalcrit is
 c                 true
 c    odthresh - overdensity threshold (some number * avg. density)
@@ -273,8 +273,8 @@ c
 
 c
 c              With molecular star formation, apply the efficiency to
-c              the molecular gas. Use this same fraction for the mass
-c              threshold, the particle, and every field removed below.
+c              the molecular gas. Test that gas mass against smthresh
+c              and use the same fraction for the particle and removal.
 c
                if (h2crit .eq. 1) then
                   starfraction = starfraction * h2(i,j,k)

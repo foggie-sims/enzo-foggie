@@ -203,9 +203,8 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
     ret += sscanf(line, "dust_growth_clumping_nH_max = %lf",
                   &grackle_data->dust_growth_clumping_nH_max);
 
-    /* Grackle non-equilibrium metal chemistry. metal_chemistry is set from
-       the Enzo flag UseMetalChemistry below; a metal_chemistry line is
-       read only so that a mismatch can be reported. */
+    /* UseMetalChemistry controls the network. Read metal_chemistry to
+       catch files that request the network with the Enzo flag off. */
     ret += sscanf(line, "metal_chemistry = %d", &FileMetalChemistry);
     ret += sscanf(line, "tabulated_cooling_minimum_temperature = %lf",
                   &grackle_data->tabulated_cooling_minimum_temperature);

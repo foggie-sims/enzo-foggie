@@ -5,12 +5,9 @@
 /  written by: Harrison Lo
 /  date:       November 2026
 /
-/  PURPOSE: With FluxCorrection = 2 each colour is corrected with its own
-/    flux difference, and the correction can take more of a field out of a
-/    coarse cell than the cell holds. Setting such a field to the colour
-/    floor creates the missing mass. For the grains that is not needed:
-/    each element is conserved as gas plus grains, so a cell that owes
-/    more grains than it holds pays the rest from the gas phase:
+/  PURPOSE: On Cartesian grids, FluxCorrection = 2 can remove more grain
+/    mass from a coarse cell than it holds. Use the available gas-phase
+/    elements to cover the deficit and record any mass created by the floor.
 /
 /      1. A grain field left at or below zero is set to the colour floor.
 /         The mass that takes is its deficit.
@@ -19,8 +16,9 @@
 /         Mg, Si and O; Fe-silicate from Fe, Si and O. An element that
 /         cannot give its share is left at the floor, and only that
 /         remainder is created.
-/      3. Metal_Density is set to the sum of its six components, and the
-/         gas density loses the mass the elements gave.
+/      3. With species tracking, Metal_Density is set to the sum of its
+/         six components. The gas density loses the mass transferred to
+/         grains if the remaining gas density is positive.
 /
 /    A component that its own correction left at or below zero is floored
 /    in the same pass. With the bulk dust model (one Dust_Density field,

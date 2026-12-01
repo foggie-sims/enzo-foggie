@@ -9,10 +9,10 @@
 /    twice: as Metal_Density and as the five element fields plus
 /    Metal_Density_Other (N, Ne, S, ...). Grackle's dust update infers the
 /    untracked metals as max(M - E, 0), so a cell whose elements E exceed
-/    M = Metal_Density would create metal. Before each Grackle call M is
-/    set to the sum of the six. M is then capped at 90% of the gas
-/    density, as GrackleWrapper caps every metal field, and where the cap
-/    applies the six are scaled down with M.
+/    M = Metal_Density would create metal. Before the Grackle chemistry
+/    solve, this routine sets M to the sum of the six in active cells.
+/    Where the sum exceeds 90% of the gas density, it scales all six
+/    components by the same factor and sets M to the cap.
 /
 /    A negative component is zeroed and counted; a cell with a non-finite
 /    metal field is left alone and counted. The counters are summed over
@@ -39,7 +39,7 @@ int CommunicationSumValues(double *Values, int Number);
 void ConsistentMetalCounters(double values[6]);
 void GrainDeficitCounters(double values[5]);
 
-/* Since the last report: 0 cells seen; 1 change of Metal_Density by the
+/* Since the last report: 0 finite cells processed; 1 change of Metal_Density by the
    sum; 2 negative inputs zeroed; 3 non-finite cells skipped; 4 cells
    capped at 90% of the gas density; 5 change of Metal_Density by the cap. */
 static double SCAccum[6] = {0, 0, 0, 0, 0, 0};

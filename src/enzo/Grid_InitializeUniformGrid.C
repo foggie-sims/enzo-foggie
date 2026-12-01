@@ -446,8 +446,7 @@ int grid::InitializeUniformGrid(float UniformDensity,
 }
 
 /* Seed from the current gas and metal profiles, including ghost zones.
-   Problems that replace the uniform profiles call this again before
-   projection. */
+   Call again after a problem initializer changes either profile. */
 void grid::InitializeDustAndMetalSpecies()
 {
   if (!UseDustDensityField && !UseDustSpeciesTrack)

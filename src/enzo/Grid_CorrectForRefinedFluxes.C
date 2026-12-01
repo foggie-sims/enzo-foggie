@@ -53,8 +53,8 @@ int MakeFieldConservative(field_type field);
 /* Passive mass fields outside the ElectronDensity..ExtraType1 colour range
    that are corrected like Metal_Density: the dust density, the element
    and dust fields of species-resolved dust tracking, and Grackle's metal
-   chemistry species. The species share their field types with Simon
-   Glover's network, so they count only while UseMetalChemistry is on. */
+   chemistry species. Eleven of the Grackle species reuse Glover field
+   types, so the chemistry ranges are selected only with UseMetalChemistry. */
 static int FieldTypeIsExtraColour(int type)
 {
   return ((type >= DustDensity && type <= DustDensityCarbonaceous) ||

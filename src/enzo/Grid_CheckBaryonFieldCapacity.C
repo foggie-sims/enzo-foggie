@@ -5,11 +5,9 @@
 /  written by: Harrison Lo
 /  date:       November 2026
 /
-/  PURPOSE: Fail with a clear message before FieldType[] / BaryonField[]
-/           would be written past MAX_NUMBER_OF_BARYON_FIELDS. One slot
-/           past NumberOfBaryonFields must stay free because it is used
-/           as scratch space (e.g. the refinement flag field in
-/           StarParticleHandler).
+/  PURPOSE: Check that the new fields fit and leave the slot at index
+/           NumberOfBaryonFields free after insertion. StarParticleHandler
+/           uses that slot for the refinement flag field.
 /
 /  RETURNS:
 /    SUCCESS (or throws via ENZO_VFAIL)

@@ -218,9 +218,8 @@ const field_type
   DustDensityFeSilicate   = 121,
   DustDensityCarbonaceous = 122,
 
-  /* Supernova events per code volume during the current timestep.
-     Populated by star_feedback2; consumed by Grackle when
-     use_sne_field = 1 (Li+ 2019 dust destruction). NOT a density. */
+  /* SN-equivalent events per code volume accumulated during the current
+     timestep. Restriction uses a volume average. */
   SNeRate                 = 123,
 
   /* Grackle non-equilibrium metal chemistry (metal_chemistry = 1): the
@@ -260,8 +259,8 @@ enum field_type {Density, TotalEnergy, InternalEnergy, Pressure,
 #define FieldTypeIsDensity(A) ((((A) >= TotalEnergy && (A) <= Velocity3) || ((A) >= kphHI && (A) <= kdissH2I) || ((A) == kdissH2II) || ((A) == kphHM) || ((A) >= RadiationFreq0 && (A) <= RaySegments) || ((A) >= Bfield1 && (A) <= AccelerationField3) || ((A) == SNeRate)) ? FALSE : TRUE)
 #define FieldTypeIsRadiation(A) ((((A) >= kphHI && (A) <= kdissH2I) || ((A) == kdissH2II) || ((A) == kphHM) || ((A) >= RadiationFreq0 && (A) <= RadiationFreq9)) ? TRUE : FALSE)
 #define FieldTypeNoInterpolate(A) (((((A) >= Mach) && ((A) <= PreShockDensity)) || ((A) == GravPotential) || ((A) == RaySegments)) ? TRUE : FALSE)
-/* Species of Grackle's metal_chemistry = 1 network (the Glover range plus the
-   eight types added for Grackle); see MetalChemistrySpecies.h. */
+/* Covers the full Glover field range and the eight new Grackle types.
+   MetalChemistrySpeciesTypes lists the 19 fields used by the network. */
 #define FieldTypeIsMetalChemistrySpecies(A) ((((A) >= CIDensity && (A) <= O2IDensity) || ((A) >= CO2IDensity && (A) <= O2IIDensity)) ? TRUE : FALSE)
 
 /* Different stochastic forcing types */

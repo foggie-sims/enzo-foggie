@@ -25,9 +25,8 @@
 /    3. ConsistentMetalColourFluxes, after the Riemann solve: the metal
 /       flux is set to the sum of the six component fluxes.
 /
-/    grid::SpeciesConsistent repeats step 1 on the whole grid before every
-/    Grackle call. The counters below go to SpeciesConsistent.out with its
-/    report.
+/    Before the Grackle chemistry solve, grid::SpeciesConsistent sums the
+/    six components in active cells. Its report includes the sweep counters.
 /
 /    Slice layout (all three sweeps): colour n occupies block n of
 /    idim*jdim entries, element [j*idim + i], i along the sweep. Faces are

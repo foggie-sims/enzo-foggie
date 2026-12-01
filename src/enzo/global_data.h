@@ -463,9 +463,9 @@ EXTERN int UseDustDensityField;
 EXTERN float InitialDustToGasRatio;
 
 /* SN-event field (BaryonField with FieldType SNeRate).
-   Populated each timestep by star_feedback2; consumed by Grackle when
-   use_sne_field = 1 (Li+ 2019 dust destruction). Units: SNe per code
-   volume per dt. */
+   star_feedback2 accumulates SN-equivalent events per code volume
+   during the current timestep. Grackle uses this field for dust
+   destruction when use_sne_field = 1 (Li+ 2019). */
 EXTERN int UseSNeRateField;
 
 /* Species-resolved dust tracking (dust_species_track = 1 in Grackle).
