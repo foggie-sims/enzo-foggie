@@ -110,7 +110,8 @@ int ConsistentMetalDensity(float *colslice, int NumberOfColours, int colnum[],
     return SUCCESS;
   int nM, six[6], q, i, j;
   if (!FindMetalColours(NumberOfColours, colnum, FieldType, nM, six))
-    return FAIL;
+    ENZO_FAIL("UseDustSpeciesTrack = 1 needs a metal field: Metal_Density or "
+              "one of its six components is not among the colour fields.\n");
   int size = idim*jdim;
 
   for (j = 0; j < jdim; j++)
