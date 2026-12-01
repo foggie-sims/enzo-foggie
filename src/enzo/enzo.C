@@ -795,8 +795,6 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
 
   }
 
-  CheckDustMetalFields(LevelArray);
-
 #ifdef ECUDA
   if (UseCUDA) {
     if (InitGPU(MyProcessorNumber) != SUCCESS) {
@@ -815,6 +813,10 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
     my_exit(EXIT_FAILURE);
   }
 #endif
+
+  /* After RadiativeTransferInitialize: with star particle feedback it adds
+     the metal field to a run whose initializer made none. */
+  CheckDustMetalFields(LevelArray);
 
   PrintMemoryUsage("Call evolve hierarchy");
 
