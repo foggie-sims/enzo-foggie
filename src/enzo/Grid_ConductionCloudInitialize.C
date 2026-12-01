@@ -181,6 +181,8 @@ int grid::ConductionCloudInitialize (float CloudOverdensity, FLOAT CloudWidth, i
 
       } // for(i...)  (loop over grid and set values)
 
+  InitializeDustAndMetalSpecies();
+
   if (debug) {
     printf("Exiting ConductionCloudInitialize\n");
     fflush(stdout);

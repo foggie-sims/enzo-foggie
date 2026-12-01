@@ -219,6 +219,8 @@ int grid::RotatingCylinderInitializeGrid(FLOAT RotatingCylinderRadius,
 
       } // for (i = 0; i < GridDimension[0]; i++)
 
+  InitializeDustAndMetalSpecies();
+
   if(debug){
 
     printf("Exiting RotatingCylinderInitialize\n");

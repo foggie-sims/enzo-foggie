@@ -304,6 +304,8 @@ int grid::ConductionBubbleInitialize (FLOAT BubbleRadius, int PulseType, float D
 
       } // for(i...)  (loop over all cells in this grid)
 
+  InitializeDustAndMetalSpecies();
+
   delete [] rad;
   delete [] nofr;
   delete [] Tofr;
