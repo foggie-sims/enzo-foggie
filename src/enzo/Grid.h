@@ -382,6 +382,7 @@ class grid
                                    float* &div);
 
 private:
+   void InitializeDustAndMetalSpecies();
    int write_dataset(int ndims, hsize_t *dims, const char *name, hid_t group, 
        hid_t data_type, void *data, int active_only = TRUE,
        float *temp=NULL, int *grid_start_index=NULL, int *grid_end_index=NULL,
