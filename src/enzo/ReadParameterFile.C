@@ -1193,6 +1193,7 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
     ret += sscanf(line, "InitialDustToGasRatio = %"FSYM, &InitialDustToGasRatio);
     ret += sscanf(line, "UseSNeRateField = %"ISYM, &UseSNeRateField);
     ret += sscanf(line, "UseDustSpeciesTrack = %"ISYM, &UseDustSpeciesTrack);
+    ret += sscanf(line, "UseMetalChemistry = %"ISYM, &UseMetalChemistry);
     ret += sscanf(line, "InitialDustSilicateFraction = %"FSYM, &InitialDustSilicateFraction);
     ret += sscanf(line, "InitialDustMgSilicateFraction = %"FSYM, &InitialDustMgSilicateFraction);
     ret += sscanf(line, "InitialDustFeSilicateFraction = %"FSYM, &InitialDustFeSilicateFraction);
@@ -1994,6 +1995,9 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
   MaximumGravityRefinementLevel =
     min(MaximumGravityRefinementLevel, MaximumRefinementLevel);
 
+  if (StarMakerH2Crit && STARMAKE_METHOD(NORMAL_STAR) && MultiSpecies < 2)
+    ENZO_FAIL("StarMakerH2Crit requires an H2 density field (MultiSpecies >= 2).");
+
   /* If MultiSpecies < 2, we can't simulate Pop III star formation */
 
   if (MultiSpecies < 2 && STARMAKE_METHOD(POP3_STAR)) {
@@ -2187,6 +2191,8 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
 // 	      MetaData.RightFaceBoundaryCondition[i]);
 
   if (UseCUDA) {
+    if ((HydroMethod == HD_RK || HydroMethod == MHD_RK) && UseDustSpeciesTrack)
+      ENZO_FAIL("Species-resolved dust transport with RK requires UseCUDA = 0.");
     LoadBalancing = 0; // Should explore how LoadBalancing = 1 gives problems with CUDA
 #ifndef ECUDA
     printf("This executable was compiled without CUDA support.\n");

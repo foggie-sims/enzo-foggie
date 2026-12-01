@@ -124,6 +124,7 @@ OBJS_CONFIG_LIB = \
         comp_accel.o \
         ComputePotentialFieldLevelZero.o \
         ComputeRandomForcingNormalization.o \
+        ConsistentMetalColourFluxes.o \
         ComputeTable.o \
     ConstructFeedbackZone.o \
         Continue.o \
@@ -170,6 +171,7 @@ OBJS_CONFIG_LIB = \
 	DetermineSEDParameters.o \
     	DistributeFeedbackZone.o \
         DoubleMachInitialize.o \
+        DustSilicateComposition.o \
         E_ColumnFormat.o \
         ealFloat.o \
         ealInt.o \
@@ -537,6 +539,8 @@ OBJS_CONFIG_LIB = \
 	Grid_HydroShockTubesInitializeGrid.o \
 	Grid_IdentifyShockSpeciesFields.o \
 	Grid_IdentifyGloverSpeciesFields.o \
+	Grid_IdentifyMetalChemistrySpeciesFields.o \
+	Grid_CheckBaryonFieldCapacity.o \
         Grid_IdentifyNewSubgrids.o \
         Grid_IdentifyNewSubgridsSmall.o \
         Grid_IdentifyPhysicalQuantities.o \
@@ -633,12 +637,14 @@ OBJS_CONFIG_LIB = \
 	Grid_SetMinimumSupport.o \
 	Grid_SetNewParticleIndex.o \
 	Grid_SetParticleMassFlaggingField.o \
+        Grid_SettleGrainDeficit.o \
 	Grid_ShearingBoxInitializeGrid.o \
         Grid_ShearingBox2DInitializeGrid.o \
         Grid_ShearingBoxStratifiedInitializeGrid.o \
 	Grid_ShocksHandler.o \
 	Grid_SolveForPotential.o \
         Grid_SolveHydroEquations.o \
+        Grid_SpeciesConsistent.o \
 	Grid_SolveOneZoneFreefall.o \
   Grid_SolveMHD_Li.o \
 	Grid_SolvePPM_DE.o \

@@ -462,17 +462,24 @@ EXTERN int MultiMetals;
 EXTERN int UseDustDensityField;
 EXTERN float InitialDustToGasRatio;
 
-/* Per-cell SN-event count field (BaryonField with FieldType SNeRate).
-   Populated each timestep by star_feedback2; consumed by Grackle when
-   use_sne_field = 1 (Li+ 2019 dust destruction). Units: SNe per cell
-   per dt. */
+/* SN-event field (BaryonField with FieldType SNeRate).
+   star_feedback2 accumulates SN-equivalent events per code volume
+   during the current timestep. Grackle uses this field for dust
+   destruction when use_sne_field = 1 (Li+ 2019). */
 EXTERN int UseSNeRateField;
 
 /* Species-resolved dust tracking (dust_species_track = 1 in Grackle).
-   When enabled, allocates 5 gas-phase element fields (C, O, Mg, Si, Fe) as
-   subsets of Metallicity, plus 3 dust species fields (Mg-silicate,
-   Fe-silicate, carbonaceous). */
+   When enabled, allocates 5 gas-phase element fields (C, O, Mg, Si, Fe)
+   and Metal_Density_Other for the other metals, which add up to
+   Metallicity, plus 3 dust species fields (Mg-silicate, Fe-silicate,
+   carbonaceous). */
 EXTERN int UseDustSpeciesTrack;
+
+/* Grackle non-equilibrium metal chemistry (metal_chemistry = 1): the
+   19-species C/O/Si network. When enabled, Enzo allocates and advects the
+   species fields listed in MetalChemistrySpecies.h and passes them to
+   Grackle. Requires UseDustSpeciesTrack = 1 and MultiSpecies >= 2. */
+EXTERN int UseMetalChemistry;
 
 /* Canonical MW diffuse-ISM split of bulk dust into species, used to seed
    the dust species fields from InitialDustToGasRatio. Draine 2003 /
@@ -493,6 +500,8 @@ EXTERN float InitialDustCarbonaceousFraction;   // carb     / dust_total
 #define SOLAR_METAL_FRACTION_MG 0.0454
 #define SOLAR_METAL_FRACTION_SI 0.0525
 #define SOLAR_METAL_FRACTION_FE 0.0848
+/* The remaining ~24% (N, Ne, S, ...), carried as Metal_Density_Other. */
+#define SOLAR_METAL_FRACTION_OTHER (1.0 - SOLAR_METAL_FRACTION_C - SOLAR_METAL_FRACTION_O - SOLAR_METAL_FRACTION_MG - SOLAR_METAL_FRACTION_SI - SOLAR_METAL_FRACTION_FE)
 
 /* Cosmic Ray Model
  * 0: Off - default

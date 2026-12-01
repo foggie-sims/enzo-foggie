@@ -2038,6 +2038,9 @@ parameters have been mapped to Enzo parameters for simplicity.
 ``MetalCooling`` (int) [mapped to Grackle parameter ``metal_cooling``]
     Flag to enable metal cooling using the Cloudy tables.  If enabled, the cooling table to be used must be specified with the ``grackle_data_file`` parameter (1 - on, 0 - off).  Default: 0.
 
+``UseMetalChemistry`` (int) [mapped to Grackle parameter ``metal_chemistry``]
+    Flag to solve Grackle's non-equilibrium metal chemistry (1 - on, 0 - off).  The network has 19 carbon, oxygen and silicon species: C, C\ :sup:`+`, CO, CO\ :sub:`2`, O, OH, H\ :sub:`2`\ O, O\ :sub:`2`, Si, SiO, SiO\ :sub:`2`, CH, CH\ :sub:`2`, CO\ :sup:`+`, O\ :sup:`+`, OH\ :sup:`+`, H\ :sub:`2`\ O\ :sup:`+`, H\ :sub:`3`\ O\ :sup:`+` and O\ :sub:`2`\ :sup:`+`.  Enzo adds one density field per species (``CI_Density`` to ``O2II_Density``), advects them and passes them to Grackle.  The cosmology and galaxy simulation problems, the single-, double- and multi-star particle tests, the radiating shock and the rotating sphere initialize these fields.  In the radiating shock and rotating sphere tests, set ``TestProblemUseMetallicityField = 1`` to seed the elements from the prescribed metal profile.  Other initializers may lack fields required by the network.  Keep the same setting when restarting.  Set this flag and not ``metal_chemistry`` in the parameter file, because Enzo has to create the fields.  Requires ``use_grackle = 1``, ``MetalCooling = 1``, ``MultiSpecies`` of 2 or more and ``UseDustSpeciesTrack = 1``, and cannot be combined with ``GloverChemistryModel``, whose field types the species share.  Enzo must be built against a Grackle that provides the network, with ``-DGRACKLE_NEW_RATE_API`` among the machine defines.  Default: 0.
+
 ``CMBTemperatureFloor`` (int) [mapped to Grackle parameter ``cmb_temperature_floor``]
     See Enzo equivalent above.  Default: 1.
 

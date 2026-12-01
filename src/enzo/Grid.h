@@ -382,6 +382,7 @@ class grid
                                    float* &div);
 
 private:
+   void InitializeDustAndMetalSpecies();
    int write_dataset(int ndims, hsize_t *dims, const char *name, hid_t group, 
        hid_t data_type, void *data, int active_only = TRUE,
        float *temp=NULL, int *grid_start_index=NULL, int *grid_end_index=NULL,
@@ -768,6 +769,22 @@ gradient force to gravitational force for one-zone collapse test. */
 /* Estimate local radiation field from young star particles (sets k_*_grid_sum, isrf_grid_sum). */
 
    int ComputeLocalStellarRadiation();
+
+/* Sum the five element fields and Metal_Density_Other in active cells
+   before the Grackle chemistry solve. */
+
+   int SpeciesConsistent(float *MetalPointer);
+
+/* On restart from a dump without Metal_Density_Other, add it and seed it
+   with max(metal - elements, 0). */
+
+   int AddOtherMetalField();
+
+/* After a FluxCorrection = 2 correction of the cells next to a subgrid face,
+   pay a grain deficit from the gas-phase metals the grains are made of. */
+
+   int SettleGrainDeficit(int Start[], int End[], int Offset,
+                          int CorrectLeft, int CorrectRight, float Floor);
 
 /* Handle the selection of shock finding algorithm */
 
@@ -1883,6 +1900,15 @@ int TransferSubgridActiveParticles(grid* Subgrids[], int NumberOfSubgrids,
 				  int &CH3IINum,int &C2INum,int &COINum,
 				  int &HCOIINum,int &OHINum,int &H2OINum,
 				  int &O2INum);
+
+  /* Identify the Grackle metal_chemistry species fields, in the order of
+     MetalChemistrySpecies.h. Fails if UseMetalChemistry is set and any is
+     missing. */
+  int IdentifyMetalChemistrySpeciesFields(int SpeciesNum[NUM_METAL_CHEMISTRY_SPECIES]);
+
+  /* Fail before FieldType/BaryonField would be written past
+     MAX_NUMBER_OF_BARYON_FIELDS (one slot is reserved for scratch use). */
+  int CheckBaryonFieldCapacity(int NumberToAdd, const char *Description);
 
   /* Identify tracer fluid fields */
   int IdentifyTracerFluidFields(int &TracerFluidField01Num, int &TracerFluidField02Num,

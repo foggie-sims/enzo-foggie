@@ -219,6 +219,8 @@ int grid::StratifiedMediumExplosionInitialize(FLOAT BubbleRadius, int PulseType,
 
       } // for(i...)  (loop over all cells in this grid)
 
+  InitializeDustAndMetalSpecies();
+
   if (debug) {
     printf("Exiting ConductionBubbleInitialize\n");
   }

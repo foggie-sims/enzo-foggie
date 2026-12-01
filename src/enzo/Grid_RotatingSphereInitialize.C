@@ -594,6 +594,7 @@ int grid::RotatingSphereInitializeGrid(float RotatingSphereNFWMass,
          } //End loop over j
       } //End loop over k
 
+   InitializeDustAndMetalSpecies();
    printf("Finished setting grid values.\n");
 
    // Free the turbulent velocity array

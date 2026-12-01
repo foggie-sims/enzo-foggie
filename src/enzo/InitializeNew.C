@@ -262,6 +262,60 @@ int GetUnits(float *DensityUnits, float *LengthUnits,
 // Character strings
  
 char outfilename[] = "amr.out";
+
+
+/* Name the dust, metal chemistry and tracer fluid fields of a new problem
+   from their field types. Problem initializers name their fields by
+   counting them, and those built on grid::InitializeUniformGrid leave
+   these out or miscount them. */
+
+static void SetDustChemistryAndTracerLabels(grid *Grid)
+{
+  static const struct { int Type; const char *Label; } Named[] = {
+    {DustDensity,               "Dust_Density"},
+    {SNeRate,                   "SNe_Rate"},
+    {MetalDensityCarbon,        "Metal_Density_Carbon"},
+    {MetalDensityOxygen,        "Metal_Density_Oxygen"},
+    {MetalDensityMagnesium,     "Metal_Density_Magnesium"},
+    {MetalDensitySilicon,       "Metal_Density_Silicon"},
+    {MetalDensityIron,          "Metal_Density_Iron"},
+    {DustDensityMgSilicate,     "Dust_Density_MgSilicate"},
+    {DustDensityFeSilicate,     "Dust_Density_FeSilicate"},
+    {DustDensityCarbonaceous,   "Dust_Density_Carbonaceous"},
+    {MetalDensityOther,         "Metal_Density_Other"},
+    {TracerFluidField01Density, "TracerFluid01"},
+    {TracerFluidField02Density, "TracerFluid02"},
+    {TracerFluidField03Density, "TracerFluid03"},
+    {TracerFluidField04Density, "TracerFluid04"},
+    {TracerFluidField05Density, "TracerFluid05"},
+    {TracerFluidField06Density, "TracerFluid06"},
+    {TracerFluidField07Density, "TracerFluid07"},
+    {TracerFluidField08Density, "TracerFluid08"}
+  };
+  const int NumberNamed = sizeof(Named) / sizeof(Named[0]);
+  int FieldTypes[MAX_NUMBER_OF_BARYON_FIELDS], NumberOfFields, field, n;
+
+  if (Grid == NULL)
+    return;
+  NumberOfFields = Grid->ReturnNumberOfBaryonFields();
+  Grid->ReturnFieldType(FieldTypes);
+
+  for (field = 0; field < NumberOfFields; field++) {
+
+    for (n = 0; n < NumberNamed; n++)
+      if (FieldTypes[field] == Named[n].Type)
+        DataLabel[field] = (char *) Named[n].Label;
+
+    /* Eleven species types are shared with Simon Glover's network, whose
+       fields are named by the problem that uses it. */
+
+    if (UseMetalChemistry)
+      for (n = 0; n < NUM_METAL_CHEMISTRY_SPECIES; n++)
+        if (FieldTypes[field] == MetalChemistrySpeciesTypes[n])
+          DataLabel[field] = (char *) MetalChemistrySpeciesLabels[n];
+
+  }
+}
  
  
  
@@ -807,6 +861,11 @@ int InitializeNew(char *filename, HierarchyEntry &TopGrid,
 	       "MAX_NUMBER_OF_BARYON_FIELDS (%"ISYM").\n", 
 	       nFields, MAX_NUMBER_OF_BARYON_FIELDS)
   }
+
+  /* Name the dust, metal chemistry and tracer fluid fields from their
+     field types, after the check above. */
+
+  SetDustChemistryAndTracerLabels(TopGrid.GridData);
 
   PrintMemoryUsage("1st Initialization done");
 

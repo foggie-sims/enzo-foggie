@@ -69,17 +69,30 @@ int grid::SetNumberOfColours(void)
   if (SNColourNum      != -1) _nc++;
   if (DustDensityNum   != -1) _nc++;
 
-  /* Species-resolved dust tracking: 5 gas-phase elements + 3 dust species
-     (the bulk and silicate dust sums are not carried as fields). */
+  /* Species-resolved dust tracking: 5 gas-phase elements, the other metals
+     and 3 dust species (the bulk and silicate dust sums are not carried as
+     fields). The list and its order must match grid::ReturnHydroRKPointers
+     and ReturnOldHydroRKPointers. */
   if (UseDustSpeciesTrack) {
     if (FindField(MetalDensityCarbon,     FieldType, NumberOfBaryonFields) != -1) _nc++;
     if (FindField(MetalDensityOxygen,     FieldType, NumberOfBaryonFields) != -1) _nc++;
     if (FindField(MetalDensityMagnesium,  FieldType, NumberOfBaryonFields) != -1) _nc++;
     if (FindField(MetalDensitySilicon,    FieldType, NumberOfBaryonFields) != -1) _nc++;
     if (FindField(MetalDensityIron,       FieldType, NumberOfBaryonFields) != -1) _nc++;
+    if (FindField(MetalDensityOther,      FieldType, NumberOfBaryonFields) != -1) _nc++;
     if (FindField(DustDensityMgSilicate,  FieldType, NumberOfBaryonFields) != -1) _nc++;
     if (FindField(DustDensityFeSilicate,  FieldType, NumberOfBaryonFields) != -1) _nc++;
     if (FindField(DustDensityCarbonaceous,FieldType, NumberOfBaryonFields) != -1) _nc++;
+  }
+
+  /* Grackle metal chemistry: 19 metal species (all must be present). */
+  if (UseMetalChemistry) {
+    int MetalChemNum[NUM_METAL_CHEMISTRY_SPECIES];
+    if (IdentifyMetalChemistrySpeciesFields(MetalChemNum) == FAIL) {
+      fprintf(stderr, "Error in grid->IdentifyMetalChemistrySpeciesFields.\n");
+      return FAIL;
+    }
+    _nc += NUM_METAL_CHEMISTRY_SPECIES;
   }
   /*   //##### These fields are currently not being used and only causing interpolation problems
   if (MBHColourNum     != -1) _nc++;
@@ -93,15 +106,18 @@ int grid::SetNumberOfColours(void)
   }
 
 
-  /* Treat these colour (i.e. metal) fields as species fields in the
-     MUSCL solvers. */
-
-  NColor = 0;  
-  NSpecies += _nc;
-
-  
-  if (NSpecies != 0 && MultiSpecies == 0)
-    NoMultiSpeciesButColors = 1;
+  if (UseDustSpeciesTrack && (HydroMethod == HD_RK || HydroMethod == MHD_RK)) {
+    /* Gas metals include the element fields, and grains are outside the
+       gas density. Advect each abundance with the mass flux. Their sum is
+       not a normalization for either the face or the cell. */
+    NColor = NSpecies + _nc;
+    NSpecies = 0;
+  } else {
+    NColor = 0;
+    NSpecies += _nc;
+    if (NSpecies != 0 && MultiSpecies == 0)
+      NoMultiSpeciesButColors = 1;
+  }
 
   if (debug) 
     fprintf(stdout, "grid:SetNumberOfColours: NEQ_HYDRO = %"ISYM", NSpecies = %"ISYM", NColor = %"ISYM"\n", 

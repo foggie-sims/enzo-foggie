@@ -23,6 +23,7 @@
 #include "typedefs.h"
 #include "global_data.h"
 #include "CosmologyParameters.h"
+#include "StarParticleData.h"
 
 
 int GetUnits(float *DensityUnits, float *LengthUnits,
@@ -98,12 +99,16 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
      setting up grackle_units */
 
   if (use_grackle == FALSE) {
+    if (UseMetalChemistry) {
+      ENZO_FAIL("UseMetalChemistry = 1 requires use_grackle = 1.\n");
+    }
     return SUCCESS;
   }
 
   char line[MAX_LINE_LENGTH];
   char *dummy = new char[MAX_LINE_LENGTH];
   dummy[0] = 0;
+  Eint32 FileMetalChemistry = -1;   /* read with %d */
 
 
 #ifdef USE_GRACKLE
@@ -197,6 +202,12 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
                   &grackle_data->dust_growth_clumping_nH_min);
     ret += sscanf(line, "dust_growth_clumping_nH_max = %lf",
                   &grackle_data->dust_growth_clumping_nH_max);
+
+    /* UseMetalChemistry controls the network. Read metal_chemistry to
+       catch files that request the network with the Enzo flag off. */
+    ret += sscanf(line, "metal_chemistry = %d", &FileMetalChemistry);
+    ret += sscanf(line, "tabulated_cooling_minimum_temperature = %lf",
+                  &grackle_data->tabulated_cooling_minimum_temperature);
 #endif
 
     /* If the dummy char space was used, then make another. */
@@ -258,6 +269,7 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
 #ifdef GRACKLE_NEW_DUST_MODEL
   grackle_data->dust_species_track             = (Eint32) UseDustSpeciesTrack;
   grackle_data->use_sne_field                  = (Eint32) UseSNeRateField;
+  grackle_data->metal_chemistry                = (Eint32) UseMetalChemistry;
   /* Single knob for the Mg/Fe silicate split: Grackle's fallback split must
      match the split Enzo uses to seed dust species in ICs and feedback. */
   grackle_data->dust_silicate_mg_fraction      = (double) InitialDustMgSilicateFraction;
@@ -275,8 +287,44 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
     if (grackle_data->dust_model != 1) {
       ENZO_FAIL("UseDustSpeciesTrack = 1 requires dust_model = 1.\n");
     }
+    /* Metal_Density is the sum of its six components
+       (ConsistentMetalColourFluxes.C), and only star method 0 (star_maker2,
+       star_feedback2) updates the six. */
+    if ((StarParticleCreation != 0 &&
+         StarParticleCreation != (1 << NORMAL_STAR)) ||
+        (StarParticleFeedback != 0 &&
+         StarParticleFeedback != (1 << NORMAL_STAR)) ||
+        StarFeedbackUseTabularYields) {
+      ENZO_FAIL("UseDustSpeciesTrack = 1 requires star method 0 without "
+                "tabular yields (StarParticleCreation and "
+                "StarParticleFeedback 0 or 1, StarFeedbackUseTabularYields "
+                "= 0).\n");
+    }
   }
 #endif
+
+  /* Grackle metal chemistry is switched on with UseMetalChemistry, because
+     Enzo allocates the species fields. The network needs metal cooling, H2
+     and the gas-phase C, O and Si element fields. */
+  if (FileMetalChemistry > 0 && !UseMetalChemistry) {
+    ENZO_FAIL("metal_chemistry is set from the Enzo flag UseMetalChemistry; "
+              "use UseMetalChemistry = 1 instead of metal_chemistry = 1.\n");
+  }
+  if (UseMetalChemistry) {
+    if (!MetalCooling) {
+      ENZO_FAIL("UseMetalChemistry = 1 requires MetalCooling = 1.\n");
+    }
+    if (!UseDustSpeciesTrack) {
+      ENZO_FAIL("UseMetalChemistry = 1 requires UseDustSpeciesTrack = 1.\n");
+    }
+    if (MultiSpecies < 2) {
+      ENZO_FAIL("UseMetalChemistry = 1 requires MultiSpecies >= 2.\n");
+    }
+    if (GloverChemistryModel || TestProblemData.GloverChemistryModel) {
+      ENZO_FAIL("UseMetalChemistry = 1 cannot be combined with "
+                "GloverChemistryModel (the species fields are shared).\n");
+    }
+  }
 
   if (grackle_data->use_dust_density_field && !UseDustDensityField) {
     ENZO_FAIL("use_dust_density_field = 1 requires UseDustDensityField = 1.\n");

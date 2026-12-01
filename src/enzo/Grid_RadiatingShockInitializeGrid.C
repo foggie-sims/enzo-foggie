@@ -704,6 +704,7 @@ int grid::RadiatingShockInitializeGrid(FLOAT dr,
 
       } // for(i=0...)
 
+  InitializeDustAndMetalSpecies();
 
   // clean up!
   if(RadiatingShockUseSedovProfile){

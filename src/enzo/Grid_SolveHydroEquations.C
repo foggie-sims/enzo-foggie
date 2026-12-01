@@ -196,9 +196,9 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
     if (Galaxy2ColourNum != -1) colnum[NumberOfColours++] = Galaxy2ColourNum;
     if (DustDensityNum   != -1) colnum[NumberOfColours++] = DustDensityNum;
 
-    /* Species-resolved dust tracking: 5 gas-phase elements + 3 dust species.
-       The bulk and silicate dust sums are not carried (advection is linear,
-       so advecting the species is equivalent). */
+    /* Species-resolved dust tracking: 5 gas-phase elements, the other metals
+       and 3 dust species. The bulk and silicate dust sums are not carried
+       (advection is linear, so advecting the species is equivalent). */
     if (UseDustSpeciesTrack) {
       int MetalCNum_  = FindField(MetalDensityCarbon,     FieldType, NumberOfBaryonFields);
       int MetalONum_  = FindField(MetalDensityOxygen,     FieldType, NumberOfBaryonFields);
@@ -208,6 +208,8 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
       int DustMgNum_  = FindField(DustDensityMgSilicate,  FieldType, NumberOfBaryonFields);
       int DustFeNum_  = FindField(DustDensityFeSilicate,  FieldType, NumberOfBaryonFields);
       int DustCNum_   = FindField(DustDensityCarbonaceous,FieldType, NumberOfBaryonFields);
+      int MetalOtherNum_ = FindField(MetalDensityOther,   FieldType, NumberOfBaryonFields);
+      if (MetalOtherNum_ != -1) colnum[NumberOfColours++] = MetalOtherNum_;
       if (MetalCNum_  != -1) colnum[NumberOfColours++] = MetalCNum_;
       if (MetalONum_  != -1) colnum[NumberOfColours++] = MetalONum_;
       if (MetalMgNum_ != -1) colnum[NumberOfColours++] = MetalMgNum_;
@@ -216,6 +218,20 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
       if (DustMgNum_  != -1) colnum[NumberOfColours++] = DustMgNum_;
       if (DustFeNum_  != -1) colnum[NumberOfColours++] = DustFeNum_;
       if (DustCNum_   != -1) colnum[NumberOfColours++] = DustCNum_;
+    }
+
+    /* Grackle metal chemistry: 19 metal species advected as colours. */
+    if (UseMetalChemistry) {
+      int MetalChemNum[NUM_METAL_CHEMISTRY_SPECIES];
+      if (IdentifyMetalChemistrySpeciesFields(MetalChemNum) == FAIL)
+        ENZO_FAIL("Error in grid->IdentifyMetalChemistrySpeciesFields.\n");
+      if (NumberOfColours + NUM_METAL_CHEMISTRY_SPECIES > MAX_COLOR) {
+        ENZO_VFAIL("Too many colour fields: %"ISYM" registered + %"ISYM" metal "
+                   "chemistry species > MAX_COLOR = %"ISYM" (fortran.def).\n",
+                   NumberOfColours, (int) NUM_METAL_CHEMISTRY_SPECIES, (int) MAX_COLOR)
+      }
+      for (int isp = 0; isp < NUM_METAL_CHEMISTRY_SPECIES; isp++)
+        colnum[NumberOfColours++] = MetalChemNum[isp];
     }
     //if (MetalAGBNum      != -1) colnum[NumberOfColours++] = MetalAGBNum;
     //if (MetalNSMNum      != -1) colnum[NumberOfColours++] = MetalNSMNum;
@@ -326,6 +342,14 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
 	colnum[NumberOfColours++] = PSDenNum;
       }
     }
+
+    /* colnum (and the Fortran colour work arrays) hold MAX_COLOR entries. */
+    if (NumberOfColours > MAX_COLOR) {
+      ENZO_VFAIL("NumberOfColours = %"ISYM" exceeds MAX_COLOR = %"ISYM" "
+                 "(fortran.def); raise MAX_COLOR.\n",
+                 NumberOfColours, (int) MAX_COLOR)
+    }
+
     /* Determine if Gamma should be a scalar or a field. */
     
     int UseGammaField = FALSE;

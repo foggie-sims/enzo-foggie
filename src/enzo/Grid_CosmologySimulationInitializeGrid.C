@@ -122,7 +122,8 @@ int grid::CosmologySimulationInitializeGrid(
     DINum, DIINum, HDINum, MetalNum, MetalIaNum, MetalIINum, MetalAGBNum, MetalNSMNum,
     DustNum, SNeRateNum;
   int MetalCNum, MetalONum, MetalMgNum, MetalSiNum, MetalFeNum,
-    DustMgNum, DustFeNum, DustCNum;
+    DustMgNum, DustFeNum, DustCNum, MetalOtherNum;
+  int MetalChemNum[NUM_METAL_CHEMISTRY_SPECIES], isp;
 
   int TF01Num, TF02Num, TF03Num, TF04Num, TF05Num, TF06Num, TF07Num, TF08Num;
 
@@ -321,18 +322,35 @@ int grid::CosmologySimulationInitializeGrid(
       FieldType[DustMgNum  = NumberOfBaryonFields++] = DustDensityMgSilicate;
       FieldType[DustFeNum  = NumberOfBaryonFields++] = DustDensityFeSilicate;
       FieldType[DustCNum   = NumberOfBaryonFields++] = DustDensityCarbonaceous;
+      FieldType[MetalOtherNum = NumberOfBaryonFields++] = MetalDensityOther;
+    }
+    /* Grackle metal chemistry: 19 metal species (MetalChemistrySpecies.h).
+       Every field group appended from here on checks the capacity before
+       it writes (CheckBaryonFieldCapacity). */
+    if (UseMetalChemistry) {
+      this->CheckBaryonFieldCapacity(NUM_METAL_CHEMISTRY_SPECIES,
+                                     "metal chemistry species");
+      for (isp = 0; isp < NUM_METAL_CHEMISTRY_SPECIES; isp++)
+        FieldType[MetalChemNum[isp] = NumberOfBaryonFields++] =
+          MetalChemistrySpeciesTypes[isp];
     }
     if(STARMAKE_METHOD(COLORED_POP3_STAR)){
       fprintf(stderr, "Initializing Forbidden Refinement color field\n");
+      this->CheckBaryonFieldCapacity(1, "ForbiddenRefinement");
       FieldType[ForbidNum = NumberOfBaryonFields++] = ForbiddenRefinement;
     }
-    if (WritePotential)
+    if (WritePotential) {
+      this->CheckBaryonFieldCapacity(1, "GravPotential");
       FieldType[NumberOfBaryonFields++] = GravPotential;
+    }
 #ifdef EMISSIVITY
-    if (StarMakerEmissivityField > 0)
+    if (StarMakerEmissivityField > 0) {
+      this->CheckBaryonFieldCapacity(1, "Emissivity0");
       FieldType[EtaNum = NumberOfBaryonFields++] = Emissivity0;
+    }
 #endif
     if(ShockMethod){
+      this->CheckBaryonFieldCapacity(StorePreShockFields ? 3 : 1, "shock fields");
       FieldType[MachNum   = NumberOfBaryonFields++] = Mach;
       if(StorePreShockFields){
 	FieldType[PSTempNum = NumberOfBaryonFields++] = PreShockTemperature;
@@ -343,6 +361,7 @@ int grid::CosmologySimulationInitializeGrid(
  
   if(UseTracerFluid){ /* if you add more tracer fluid fields make sure to update
     MAX_NUMBER_OF_TRACER_FIELDS in macros_and_parameters.h */
+    this->CheckBaryonFieldCapacity(min(NumberOfTracerFluidFields, 8), "tracer fluids");
     if(NumberOfTracerFluidFields >= 1) FieldType[TF01Num = NumberOfBaryonFields++] = TracerFluidField01Density;
     if(NumberOfTracerFluidFields >= 2) FieldType[TF02Num = NumberOfBaryonFields++] = TracerFluidField02Density;
     if(NumberOfTracerFluidFields >= 3) FieldType[TF03Num = NumberOfBaryonFields++] = TracerFluidField03Density;
@@ -617,6 +636,7 @@ int grid::CosmologySimulationInitializeGrid(
         BaryonField[MetalMgNum][i] = SOLAR_METAL_FRACTION_MG * BaryonField[MetalNum][i];
         BaryonField[MetalSiNum][i] = SOLAR_METAL_FRACTION_SI   * BaryonField[MetalNum][i];
         BaryonField[MetalFeNum][i] = SOLAR_METAL_FRACTION_FE      * BaryonField[MetalNum][i];
+        BaryonField[MetalOtherNum][i] = SOLAR_METAL_FRACTION_OTHER * BaryonField[MetalNum][i];
       }
     } else {
       for (i = 0; i < size; i++) {
@@ -628,8 +648,24 @@ int grid::CosmologySimulationInitializeGrid(
         BaryonField[MetalMgNum][i] = tiny_number;
         BaryonField[MetalSiNum][i] = tiny_number;
         BaryonField[MetalFeNum][i] = tiny_number;
+        BaryonField[MetalOtherNum][i] = tiny_number;
       }
     }
+  }
+
+  /* Grackle metal chemistry: start C, O and Si as the neutral atoms C I,
+     O I and Si I, equal to their element fields, and every other species
+     at tiny_number. */
+  if (UseMetalChemistry && ReadData) {
+    for (isp = 0; isp < NUM_METAL_CHEMISTRY_SPECIES; isp++)
+      for (i = 0; i < size; i++)
+        BaryonField[MetalChemNum[isp]][i] = tiny_number;
+    if (UseMetallicityField)
+      for (i = 0; i < size; i++) {
+        BaryonField[MetalChemNum[MC_CI]][i]  = BaryonField[MetalCNum][i];
+        BaryonField[MetalChemNum[MC_OI]][i]  = BaryonField[MetalONum][i];
+        BaryonField[MetalChemNum[MC_SiI]][i] = BaryonField[MetalSiNum][i];
+      }
   }
 
   /*  If using tracer fluids, set the field to something very small (tiny_number).

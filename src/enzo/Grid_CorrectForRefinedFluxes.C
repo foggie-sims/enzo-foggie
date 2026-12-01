@@ -49,7 +49,19 @@
 int FindField(int f, int farray[], int n);
 int CosmologyComputeExpansionFactor(FLOAT time, FLOAT *a, FLOAT *dadt);
 int MakeFieldConservative(field_type field); 
- 
+
+/* Passive mass fields outside the ElectronDensity..ExtraType1 colour range
+   that are corrected like Metal_Density: the dust density, the element
+   and dust fields of species-resolved dust tracking, and Grackle's metal
+   chemistry species. Eleven of the Grackle species reuse Glover field
+   types, so the chemistry ranges are selected only with UseMetalChemistry. */
+static int FieldTypeIsExtraColour(int type)
+{
+  return ((type >= DustDensity && type <= DustDensityCarbonaceous) ||
+          type == MetalDensityOther ||
+          (UseMetalChemistry && FieldTypeIsMetalChemistrySpecies(type)));
+}
+
 int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
 				  fluxes *RefinedFluxes,
 				  fluxes *BoundaryFluxesThisTimeStep,
@@ -372,7 +384,8 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
               FieldType[field] == MetalSNIaDensity ||
               FieldType[field] == MetalSNIIDensity ||
               (FieldType[field] >= TracerFluidField01Density &&
-               FieldType[field] <= TracerFluidField08Density)) {
+               FieldType[field] <= TracerFluidField08Density) ||
+              FieldTypeIsExtraColour(FieldType[field])) {
             fieldNumberList.push_back(field);
           }
         }
@@ -414,6 +427,7 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
             || FieldType[field] == MetalSNIIDensity
 			|| (FieldType[field] >= TracerFluidField01Density &&
 		        FieldType[field] <= TracerFluidField08Density)
+            || FieldTypeIsExtraColour(FieldType[field])
         	)
           && FieldTypeNoInterpolate(FieldType[field]) == FALSE
           && FieldTypeIsRadiation(FieldType[field]) == FALSE
@@ -550,23 +564,12 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
 		      } // else /* if( SUBlingGrid == FALSE ) */
 		    } // if(CorrectRightBaryonField)
 		
-		    /* A colour left non-positive by its correction is floored on
-		       its own. Undoing every field of the cell instead would also drop its gas, 
-			   metal and momentum corrections. */
+		    /* A colour left non-positive by its correction is dealt with
+		       once every field is corrected (see below). */
 
-		    if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
-			FieldType[field] != Density) {
-		      if (CorrectLeftBaryonField &&
-			  BaryonField[field][FieldIndex] <= 0)
-			BaryonField[field][FieldIndex] = min_color;
-		      if (CorrectRightBaryonField &&
-			  BaryonField[field][FieldIndex+Offset] <= 0)
-			BaryonField[field][FieldIndex+Offset] = min_color;
-		    }
-
-		    else if (FieldType[field] == Density ||
-			     FieldType[field] == TotalEnergy ||
-			     FieldType[field] == InternalEnergy) {
+		    if (FieldType[field] == Density ||
+			FieldType[field] == TotalEnergy ||
+			FieldType[field] == InternalEnergy) {
 
 		      /* If new density & energy is < 0 then undo the
 			 flux correction. */
@@ -818,6 +821,36 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
             }
           }
         
+	  /* FluxCorrection = 2 can leave a colour non-positive. Grains first
+	     take what they lack from the gas-phase metals they are made of
+	     (grid::SettleGrainDeficit); a colour that is still non-positive is
+	     set to the colour floor. */
+
+	  if (FluxCorrection == 2 && Coordinate == Cartesian) {
+	    if (this->SettleGrainDeficit(Start, End, Offset,
+					 CorrectLeftBaryonField,
+					 CorrectRightBaryonField,
+					 min_color) == FAIL)
+	      ENZO_FAIL("Error in grid->SettleGrainDeficit.\n");
+	    for (int index = 0; index < fieldNumberList.size(); ++index) {
+	      field = fieldNumberList[index];
+	      if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
+		  FieldType[field] != Density)
+		for (k = Start[2]; k <= End[2]; k++)
+		  for (j = Start[1]; j <= End[1]; j++) {
+		    FieldIndex = (k*GridDimension[1] + j)*GridDimension[0] + Start[0];
+		    for (i = Start[0]; i <= End[0]; i++, FieldIndex++) {
+		      if (CorrectLeftBaryonField &&
+			  BaryonField[field][FieldIndex] <= 0)
+			BaryonField[field][FieldIndex] = min_color;
+		      if (CorrectRightBaryonField &&
+			  BaryonField[field][FieldIndex+Offset] <= 0)
+			BaryonField[field][FieldIndex+Offset] = min_color;
+		    }
+		  }
+	    }
+	  }
+
 	  /* If appropriate, restore consistency between total and internal
 	     energy in corrected faces. */
 	
@@ -876,6 +909,7 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
 		  FieldType[field] == MetalSNIIDensity
 			|| (FieldType[field] >= TracerFluidField01Density &&
 		        FieldType[field] <= TracerFluidField08Density)
+		  || FieldTypeIsExtraColour(FieldType[field])
 		) &&
 		 FieldTypeNoInterpolate(FieldType[field]) == FALSE &&
 		 FieldTypeIsRadiation(FieldType[field]) == FALSE)

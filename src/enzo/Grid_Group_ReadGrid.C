@@ -582,6 +582,13 @@ int grid::Group_ReadGrid(FILE *fptr, int GridID, HDF5_hid_t file_id,
   }  // end:   if (NumberOfBaryonFields > 0 && ReadData &&
   //      (MyProcessorNumber == ProcessorNumber)) {
 
+  /* Species-resolved dust tracking: add Metal_Density_Other to a dump
+     written before it existed. Not on a particles-only read (enzo -F),
+     which keeps the field list of the dump. */
+
+  if (UseDustSpeciesTrack && ReadData && !ReadParticlesOnly)
+    this->AddOtherMetalField();
+
   /* Compute Flux quantities */
 
   this->PrepareGridDerivedQuantities();

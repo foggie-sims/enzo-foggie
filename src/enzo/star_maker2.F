@@ -40,6 +40,7 @@ c
      &                      iminit, minit, usedust,
      &                      usedustspecies,
      &                      metalc, metalo, metalmg, metalsi, metalfe,
+     &                      metalother,
      &                      dustsil, dustmg, dustfe, dustc,
      &                      usetracer,
      &                      usetracerwithstarform, numtracer,
@@ -89,7 +90,7 @@ c    selfboundcrit - if true, require gas in a cell to be gravitationally bound
 c    thermalcrit - if true, require the gas to be rapidly cooling or have a
 c                  temperature lower than tempthresh
 C    usejeans - use jeans mass check
-c    h2crit - if true, require the H2 fraction to be sufficiently high
+c    h2crit - scale the star-forming gas fraction by the H2 fraction
 c    tempthresh - maximum gas temperature for star formation if thermalcrit is
 c                 true
 c    odthresh - overdensity threshold (some number * avg. density)
@@ -101,12 +102,14 @@ c    level - current level of refinement
 c    procnum - processor number (for output)
 c    imetalSNIa - SN Ia metallicity flag (0 - none, 1 - yes)
 c    iminit - whether to store initial mass separately
-c    usedust  - whether the dust density field is present (0 - no, 1 - yes)
+c    usedust  - whether the dust density field is present (0 - no, 1 - yes).
+c               When present, the particle also takes the dust of the gas
+c               it forms from, counted as metal.
 c    usedustspecies - whether species-resolved dust+metal tracking is on
-c               (0 - no, 1 - yes). When on, the 5 gas-metal species fields
-c               (C, O, Mg, Si, Fe) and 4 dust species fields are scaled
-c               by the same (1 - starfraction) as the gas density, so
-c               per-species mass fractions are preserved.
+c               (0 - no, 1 - yes). When on, the 6 gas-metal fields (C,
+c               O, Mg, Si, Fe, other) and 4 dust species fields are
+c               scaled by the same (1 - starfraction) as the gas density,
+c               so per-species mass fractions are preserved.
 c    usetracer - whether tracer fluids are used
 c    usetracerwithstarform - whether tracer fluids are used in star formation
 c    numtracer - number of tracer fields used (usetracer must be 1)
@@ -140,7 +143,8 @@ c
       INTG_PREC usejeans, veldivcrit, selfboundcrit, thermalcrit, h2crit
       R_PREC    d(nx,ny,nz),dust(nx,ny,nz),dm(nx,ny,nz),temp(nx,ny,nz)
       R_PREC    metalc(nx,ny,nz), metalo(nx,ny,nz), metalmg(nx,ny,nz),
-     &          metalsi(nx,ny,nz), metalfe(nx,ny,nz)
+     &          metalsi(nx,ny,nz), metalfe(nx,ny,nz),
+     &          metalother(nx,ny,nz)
       R_PREC    dustsil(nx,ny,nz), dustmg(nx,ny,nz),
      &          dustfe(nx,ny,nz), dustc(nx,ny,nz)
       R_PREC    u(nx,ny,nz), v(nx,ny,nz), w(nx,ny,nz), h2(nx,ny,nz)
@@ -171,9 +175,9 @@ c
       R_PREC   dvx, dvy, dvz
       R_PREC   divvel2, curlvel2
       R_PREC   alpha, betaprime
-      R_PREC   thish2frac, h2mass
       R_PREC   sndspdC
       R_PREC   isosndsp2, starmass, starfraction, starfactor
+      R_PREC   dustmass
       R_PREC   bmass, jeanmass
       parameter (sndspdC=1.3095e8_RKIND)
 c
@@ -191,7 +195,6 @@ c
       do k=1+ibuff,nz-ibuff
          do j=1+ibuff,ny-ibuff
             do i=1+ibuff,nx-ibuff
-               thish2frac = 1
 c
 c              1) is this finest level of refinement?
 c
@@ -258,18 +261,8 @@ c
                   if (alpha .ge. 1) goto 10
                endif
 c
-c              7) have enough H2?
+c              Choose the gas mass fraction that forms stars.
 c
-               if (h2crit .eq. 1) then
-                  h2mass = h2(i,j,k) * d(i,j,k) * d1 * dx**3 / SolarMass
-                  if (h2mass .lt. smthresh) goto 10
-                  thish2frac = h2(i,j,k)
-               endif
-c
-c              8) Check to see if star is above threshold (given
-c                 in units of M_solar)
-c
-
                if (tindsf .eq. 1) then
                   starfraction = masseff
                   tdyn = mintdyn*yr_s/t1
@@ -278,6 +271,15 @@ c
                   tdyn = max(tdyn, mintdyn*yr_s/t1)
                endif
 
+c
+c              With molecular star formation, apply the efficiency to
+c              the molecular gas. Test that gas mass against smthresh
+c              and use the same fraction for the particle and removal.
+c
+               if (h2crit .eq. 1) then
+                  starfraction = starfraction * h2(i,j,k)
+                  if (starfraction .le. 0._RKIND) goto 10
+               endif
 c
 c  13 Nov. 2002:  stochastic star formation has been turned OFF by
 c    bwo, since the algorithm is a bit suspect.  This encourages
@@ -306,10 +308,15 @@ c
                if (starfraction*bmass .lt. smthresh) goto 10
 #endif
 c
-c              Create a star particle
+c              Create a star particle. The grains of the gas that forms
+c              it are removed from the grid below, so their mass goes
+c              into the particle with the gas.
+c
+               dustmass = 0._RKIND
+               if (usedust .eq. 1) dustmass = starfraction*dust(i,j,k)
 c
                ii = ii + 1
-               mp(ii)  = starfraction * thish2frac * d(i,j,k)
+               mp(ii)  = starfraction * d(i,j,k) + dustmass
                if (iminit .eq. 1) then
                   minit(ii) = mp(ii)
                endif
@@ -328,10 +335,14 @@ c
                   wp(ii) = w(i,j,k)
                endif
 c
-c              Set the particle metal fraction
+c              Set the particle metal fraction: the gas-phase metals
+c              plus the grains, which are all metal.
 c
                if (imetal .eq. 1) then
                   metalf(ii) = metal(i,j,k)    ! in here metal is a fraction
+                  if (dustmass .gt. 0._RKIND)
+     &               metalf(ii) = (metal(i,j,k)*(mp(ii) - dustmass)
+     &                             + dustmass) / mp(ii)
                else
                   metalf(ii) = 0._RKIND
                endif
@@ -340,6 +351,9 @@ c              Metallicity from Type Ia SNe
 
                if (imetalSNIa .eq. 1) then
                   metalfSNIa(ii) = metalSNIa(i,j,k)    ! in here metal is a fraction
+                  if (dustmass .gt. 0._RKIND)
+     &               metalfSNIa(ii) = metalSNIa(i,j,k)
+     &                              * (mp(ii) - dustmass) / mp(ii)
                endif
 c
 c              Remove mass from grid
@@ -358,6 +372,7 @@ c
                   metalmg(i,j,k) = starfactor*metalmg(i,j,k)
                   metalsi(i,j,k) = starfactor*metalsi(i,j,k)
                   metalfe(i,j,k) = starfactor*metalfe(i,j,k)
+                  metalother(i,j,k) = starfactor*metalother(i,j,k)
                   dustsil(i,j,k) = starfactor*dustsil(i,j,k)
                   dustmg(i,j,k)  = starfactor*dustmg(i,j,k)
                   dustfe(i,j,k)  = starfactor*dustfe(i,j,k)
@@ -485,12 +500,17 @@ c
      &                      usedust,
      &                      usedustspecies,
      &                      metalc, metalo, metalmg, metalsi, metalfe,
+     &                      metalother,
      &                      dustsil, dustmg, dustfe, dustc,
      &                      fc_metal, fo_metal, fmg_metal, fsi_metal,
      &                      ffe_metal,
      &                      fsil_dust, fmg_sil_dust, ffe_sil_dust,
      &                      fc_dust, dustcond,
+     &                      fmgsil_mg, fmgsil_fe, fmgsil_si, fmgsil_o,
+     &                      ffesil_mg, ffesil_fe, ffesil_si, ffesil_o,
      &                      usesnerate, sne_rate,
+     &                      usemetalchem, nmetalspec, ici, ioi, isii,
+     &                      metalspec,
      &                      usetracer, usetracerwithstarfeed,
      &                      numtracer,
      &                      tracer1, tracer2, tracer3, tracer4,
@@ -531,19 +551,34 @@ c    idual    - dual energy flag
 c    imetal   - metallicity flag (0 - none, 1 - yes)
 c    usedust  - dust density flag (0 - none, 1 - yes)
 c    usedustspecies - species-resolved dust+metal flag (0 - none, 1 - yes)
+c    metalother - gas-phase metals other than C/O/Mg/Si/Fe (density)
 c    fc_metal..ffe_metal - solar-abundance mass fractions of C/O/Mg/Si/Fe
 c               relative to total metal mass.
 c    fsil_dust  - canonical MW silicate (Mg+Fe) fraction of total dust.
 c    fmg_sil_dust, ffe_sil_dust - Mg/Fe split within the silicate fraction.
 c    fc_dust    - canonical MW carbonaceous fraction of total dust.
 c    dustcond   - fraction of new metal ejecta condensed into dust
-c    usesnerate - SN-event count field flag (0 - none, 1 - yes). When on,
+c               (less in a cell whose ejecta lack an element its dust
+c               mix needs). The gas receives the ejected mass less this
+c               part.
+c    fmgsil_mg..fmgsil_o, ffesil_mg..ffesil_o - Mg, Fe, Si and O mass
+c               fractions of Mg-silicate and Fe-silicate (Grackle's
+c               dust_mg_silicate_f_* and dust_fe_silicate_f_*).
+c    usesnerate - SN-event field flag (0 - none, 1 - yes). When on,
 c               sne_rate is zeroed at the top of the routine and each
-c               particle's per-cell SN-equivalent energy contribution
-c               (energy / 1e51 erg, in cgs) is accumulated.
-c    sne_rate - per-cell count of SN-equivalent events this dt (filled
-c               when usesnerate = 1). Consumed by Grackle when
-c               UseSNeRateField = 1.
+c               particle's SN-equivalent energy contribution to a cell
+c               (energy / 1e51 erg, in cgs) is accumulated per code volume.
+c    sne_rate - SN-equivalent events per code volume this dt (the cell
+c               count divided by dx**3), which is what Grackle's SN
+c               dust destruction expects. Filled when usesnerate = 1 and
+c               consumed by Grackle when UseSNeRateField = 1.
+c    usemetalchem - Grackle metal chemistry flag (0 - none, 1 - yes)
+c    nmetalspec - number of metal chemistry species in metalspec
+c    ici, ioi, isii - 1-based indices of C I, O I and Si I in metalspec
+c    metalspec - metal chemistry species fractions (rho_X/rho_gas, like
+c               metal). When usemetalchem = 1 their densities are held
+c               fixed under the ejected mass and the new gas-phase C, O
+c               and Si ejecta are added to C I, O I and Si I.
 c    imethod  - hydro method (0 - PPMDE, 1 - PPMLR, 2 - ZEUS)
 c
 c    x/y/z start - starting position of grid origin
@@ -582,16 +617,21 @@ c  Arguments
 c
       INTG_PREC nx, ny, nz, ibuff, npart, idual, imetal, imethod,
      &      distrad, diststep, distcells, iminit, usedust, usesnerate,
-     &      usedustspecies
+     &      usedustspecies, usemetalchem, nmetalspec, ici, ioi, isii
       R_PREC    d(nx,ny,nz), dust(nx,ny,nz), dm(nx,ny,nz), te(nx,ny,nz)
       R_PREC    sne_rate(nx,ny,nz)
+      R_PREC    metalspec(nx,ny,nz,nmetalspec)
+      INTG_PREC isp
       R_PREC    metalc(nx,ny,nz), metalo(nx,ny,nz), metalmg(nx,ny,nz),
-     &          metalsi(nx,ny,nz), metalfe(nx,ny,nz)
+     &          metalsi(nx,ny,nz), metalfe(nx,ny,nz),
+     &          metalother(nx,ny,nz)
       R_PREC    dustsil(nx,ny,nz), dustmg(nx,ny,nz),
      &          dustfe(nx,ny,nz), dustc(nx,ny,nz)
       R_PREC    fc_metal, fo_metal, fmg_metal, fsi_metal, ffe_metal
       R_PREC    fsil_dust, fmg_sil_dust, ffe_sil_dust, fc_dust
       R_PREC    dustcond
+      R_PREC    fmgsil_mg, fmgsil_fe, fmgsil_si, fmgsil_o,
+     &          ffesil_mg, ffesil_fe, ffesil_si, ffesil_o
       R_PREC    u(nx,ny,nz), v(nx,ny,nz), w(nx,ny,nz)
       R_PREC    r(nx,ny,nz), metal(nx,ny,nz), ge(nx,ny,nz)
       R_PREC    dt, dx, z
@@ -616,7 +656,10 @@ c
       INTG_PREC i, j, k, n, ic, jc, kc, stepk, stepj, cellstep
       R_PREC mform, tfactor, energy, sn_param, msolar_e51,
      &     m_eject, yield, minitial, xv1, xv2, dratio,
-     &     distmass, dmetal, metalgas, dustadd, olddust, dustscale
+     &     distmass, dmetal, metalgas, dustadd, olddust, dustscale,
+     &     gasadd
+      R_PREC xmg, xfe, xc, gdc, gdo, gdmg, gdsi, gdfe, fother,
+     &     ejc, ejo, ejmg, ejsi, ejfe
       R_PREC dustfloor
       parameter (msolar_e51 = 1800._RKIND)
 c     Floor for seeding dust species in cells with no existing dust.
@@ -624,7 +667,7 @@ c     Floor for seeding dust species in cells with no existing dust.
 c
 c-----------------------------------------------------------------------
 c
-c     Clear the SN-event count field for this feedback pass.
+c     Clear the SN-event field for this feedback pass.
 c
       if (usesnerate .eq. 1) then
          do k=1,nz
@@ -635,6 +678,13 @@ c
             enddo
          enddo
       endif
+c
+c     Share of the metal ejecta in elements other than C, O, Mg, Si
+c     and Fe (N, Ne, S, ...). None of it condenses, so it all goes to
+c     the gas-phase other-metal field.
+c
+      fother = 1._RKIND - fc_metal - fo_metal - fmg_metal - fsi_metal
+     &       - ffe_metal
 c
 c     Loop over particles
 c
@@ -745,13 +795,91 @@ c
                   do ic = i-distrad,i+distrad
                      cellstep = stepj + abs(ic-i)
                      if (cellstep .le. diststep) then
-                        dratio = 1._RKIND/(d(ic,jc,kc) + distmass)
 c
-c           Store SN-equivalent events for Grackle dust destruction.
+c           Metal ejecta of this cell ("Cen method", which takes gas
+c           recycling into account) and the part of them that condenses
+c           into dust.
+c
+                        dmetal = 0._RKIND
+                        dustadd = 0._RKIND
+                        olddust = 0._RKIND
+                        if (imetal .eq. 1) then
+                           dmetal = (mform / distcells) *
+     &                          (yield * (1._RKIND-metalf(n)) +
+     &                          m_eject * metalf(n))
+                           if (usedust .eq. 1) then
+                              dustadd = dustcond*dmetal
+                              olddust = dust(ic,jc,kc)
+                           endif
+c
+c           Element mass fractions (gd*) of the new dust. With species-
+c           resolved dust it copies the cell's dust mix (Mg-silicate
+c           xmg, Fe-silicate xfe, carbon xc), or the fiducial split in
+c           a cell with no dust yet. If the ejecta lack an element that
+c           mix needs, less dust forms. Bulk dust has no composition,
+c           so it takes an even share of every element.
+c
+                           if (usedustspecies .eq. 1 .and.
+     &                         usedust .eq. 1) then
+                              if (olddust .gt. dustfloor) then
+                                 xmg = dustmg(ic,jc,kc) / olddust
+                                 xfe = dustfe(ic,jc,kc) / olddust
+                                 xc  = dustc(ic,jc,kc)  / olddust
+                              else
+                                 xmg = fsil_dust * fmg_sil_dust
+                                 xfe = fsil_dust * ffe_sil_dust
+                                 xc  = fc_dust
+                              endif
+                              gdc  = xc
+                              gdo  = fmgsil_o*xmg  + ffesil_o*xfe
+                              gdmg = fmgsil_mg*xmg + ffesil_mg*xfe
+                              gdsi = fmgsil_si*xmg + ffesil_si*xfe
+                              gdfe = fmgsil_fe*xmg + ffesil_fe*xfe
+                              if (gdc*dustadd .gt. fc_metal*dmetal)
+     &                           dustadd = fc_metal*dmetal / gdc
+                              if (gdo*dustadd .gt. fo_metal*dmetal)
+     &                           dustadd = fo_metal*dmetal / gdo
+                              if (gdmg*dustadd .gt. fmg_metal*dmetal)
+     &                           dustadd = fmg_metal*dmetal / gdmg
+                              if (gdsi*dustadd .gt. fsi_metal*dmetal)
+     &                           dustadd = fsi_metal*dmetal / gdsi
+                              if (gdfe*dustadd .gt. ffe_metal*dmetal)
+     &                           dustadd = ffe_metal*dmetal / gdfe
+                           else
+                              gdc  = fc_metal
+                              gdo  = fo_metal
+                              gdmg = fmg_metal
+                              gdsi = fsi_metal
+                              gdfe = ffe_metal
+                           endif
+                        endif
+c
+c           Dust is carried outside the gas density, so the gas gets
+c           the ejected mass less the part that condenses.
+c
+                        gasadd = distmass - dustadd
+                        dratio = 1._RKIND/(d(ic,jc,kc) + gasadd)
+c
+c           Grackle metal chemistry species are fractions here (like
+c           the primordial species) but must not inherit the ambient
+c           composition of the ejected mass: their metals are added
+c           explicitly below. Hold their densities fixed.
+c
+                        if (usemetalchem .eq. 1) then
+                           do isp = 1, nmetalspec
+                              metalspec(ic,jc,kc,isp) =
+     &                             metalspec(ic,jc,kc,isp)
+     &                             * d(ic,jc,kc) * dratio
+                           enddo
+                        endif
+c
+c           Store SN-equivalent events per code volume for Grackle dust
+c           destruction: energy*d1*v1**2 is erg/cm^3, so multiplying by
+c           x1**3 (not (dx*x1)**3) gives events per code volume.
 c
                         if (usesnerate .eq. 1) then
                            sne_rate(ic,jc,kc) = sne_rate(ic,jc,kc) +
-     &                          energy * d1 * v1**2 * (dx*x1)**3 /
+     &                          energy * d1 * v1**2 * x1**3 /
      &                          10._RKIND**51._RKIND
                         endif
                         if( crmodel .gt. 0 ) then
@@ -773,46 +901,62 @@ c
 c
 c           Metal feedback (note that in this function gas metal is
 c             a fraction (rho_metal/rho_gas) rather than a density.
-c             The conversion has been done in the handling routine)
+c             The conversion has been done in the handling routine).
+c             The gas-phase metals get the ejecta that did not condense.
 c
                         if (imetal .eq. 1) then
+                           metalgas = dmetal - dustadd
+                           metal(ic,jc,kc) =
+     &                          (metal(ic,jc,kc)*d(ic,jc,kc) +
+     &                          metalgas) * dratio
+                           if (usedust .eq. 1)
+     &                        dust(ic,jc,kc) = olddust + dustadd
 c
-c           "Cen method".  This takes into account gas recycling.
-c           Split new metal ejecta between gas-phase metals and dust.
+c           Gas-phase part of each element in the ejecta.
 c
-                           dmetal = (mform / distcells) *
-     &                          (yield * (1._RKIND-metalf(n)) +
-     &                          m_eject * metalf(n))
-                           if (usedust .eq. 1) then
-                              metalgas = (1._RKIND - dustcond)*dmetal
-                              dustadd = dustcond*dmetal
-                              olddust = dust(ic,jc,kc)
-                              metal(ic,jc,kc) =
-     &                             (metal(ic,jc,kc)*d(ic,jc,kc) +
-     &                             metalgas) * dratio
-                              dust(ic,jc,kc) = olddust + dustadd
-                           else
-                              metalgas = dmetal
-                              dustadd = 0._RKIND
-                              olddust = 0._RKIND
-                              metal(ic,jc,kc) =
-     &                             (metal(ic,jc,kc)*d(ic,jc,kc) +
-     &                             metalgas) * dratio
-                           endif
+                           ejc  = max(fc_metal*dmetal  - gdc*dustadd,
+     &                                0._RKIND)
+                           ejo  = max(fo_metal*dmetal  - gdo*dustadd,
+     &                                0._RKIND)
+                           ejmg = max(fmg_metal*dmetal - gdmg*dustadd,
+     &                                0._RKIND)
+                           ejsi = max(fsi_metal*dmetal - gdsi*dustadd,
+     &                                0._RKIND)
+                           ejfe = max(ffe_metal*dmetal - gdfe*dustadd,
+     &                                0._RKIND)
 c
 c           New metal species are stored as densities.
 c
                            if (usedustspecies .eq. 1) then
                               metalc(ic,jc,kc)  = metalc(ic,jc,kc)
-     &                            + metalgas * fc_metal
+     &                            + ejc
                               metalo(ic,jc,kc)  = metalo(ic,jc,kc)
-     &                            + metalgas * fo_metal
+     &                            + ejo
                               metalmg(ic,jc,kc) = metalmg(ic,jc,kc)
-     &                            + metalgas * fmg_metal
+     &                            + ejmg
                               metalsi(ic,jc,kc) = metalsi(ic,jc,kc)
-     &                            + metalgas * fsi_metal
+     &                            + ejsi
                               metalfe(ic,jc,kc) = metalfe(ic,jc,kc)
-     &                            + metalgas * ffe_metal
+     &                            + ejfe
+                              metalother(ic,jc,kc) =
+     &                            metalother(ic,jc,kc)
+     &                            + fother * dmetal
+                           endif
+c
+c           Grackle metal chemistry: put the new gas-phase C, O and Si
+c           into the neutral atoms (fractions; the existing species
+c           densities were already held fixed above).
+c
+                           if (usemetalchem .eq. 1) then
+                              metalspec(ic,jc,kc,ici) =
+     &                            metalspec(ic,jc,kc,ici)
+     &                            + ejc * dratio
+                              metalspec(ic,jc,kc,ioi) =
+     &                            metalspec(ic,jc,kc,ioi)
+     &                            + ejo * dratio
+                              metalspec(ic,jc,kc,isii) =
+     &                            metalspec(ic,jc,kc,isii)
+     &                            + ejsi * dratio
                            endif
 c
 c           Preserve the existing dust mix; seed empty cells with the
@@ -849,12 +993,12 @@ c
 c           Mass and momentum feedback
 c
                         u(ic,jc,kc) = u(ic,jc,kc)*d(ic,jc,kc) +
-     &                       distmass * up(n)
+     &                       gasadd * up(n)
                         v(ic,jc,kc) = v(ic,jc,kc)*d(ic,jc,kc) +
-     &                       distmass * vp(n)
+     &                       gasadd * vp(n)
                         w(ic,jc,kc) = w(ic,jc,kc)*d(ic,jc,kc) +
-     &                       distmass * wp(n)
-                        d(ic,jc,kc) = d(ic,jc,kc) + distmass
+     &                       gasadd * wp(n)
+                        d(ic,jc,kc) = d(ic,jc,kc) + gasadd
                         u(ic,jc,kc) = u(ic,jc,kc)/d(ic,jc,kc)
                         v(ic,jc,kc) = v(ic,jc,kc)/d(ic,jc,kc)
                         w(ic,jc,kc) = w(ic,jc,kc)/d(ic,jc,kc)
@@ -883,42 +1027,42 @@ c
 
                               if (numtracer .ge. 1) then
                                  tracer1(ic,jc,kc) =  tracer1(ic,jc,kc)
-     &                                             + distmass
+     &                                             + gasadd
                               endif
 
                               if (numtracer .ge. 2) then
                                  tracer2(ic,jc,kc) =  tracer2(ic,jc,kc)
-     &                                             + distmass
+     &                                             + gasadd
                               endif
 
                               if (numtracer .ge. 3) then
                                  tracer3(ic,jc,kc) =  tracer3(ic,jc,kc)
-     &                                             + distmass
+     &                                             + gasadd
                               endif
 
                               if (numtracer .ge. 4) then
                                  tracer4(ic,jc,kc) =  tracer4(ic,jc,kc)
-     &                                             + distmass
+     &                                             + gasadd
                               endif
 
                               if (numtracer .ge. 5) then
                                  tracer5(ic,jc,kc) =  tracer5(ic,jc,kc)
-     &                                             + distmass
+     &                                             + gasadd
                               endif
 
                               if (numtracer .ge. 6) then
                                  tracer6(ic,jc,kc) =  tracer6(ic,jc,kc)
-     &                                             + distmass
+     &                                             + gasadd
                               endif
 
                               if (numtracer .ge. 7) then
                                  tracer7(ic,jc,kc) =  tracer7(ic,jc,kc)
-     &                                             + distmass
+     &                                             + gasadd
                               endif
 
                               if (numtracer .ge. 8) then
                                  tracer8(ic,jc,kc) =  tracer8(ic,jc,kc)
-     &                                             + distmass
+     &                                             + gasadd
                               endif
 
                            endif

@@ -40,6 +40,7 @@ int GetUnits(float *DensityUnits, float *LengthUnits,
 	     float *TemperatureUnits, float *TimeUnits,
 	     float *VelocityUnits, FLOAT Time);
 int FindField(int field, int farray[], int numfields);
+void DustSilicateComposition(float MgSilicate[4], float FeSilicate[4]);
 void mt_init(unsigned_int seed);
 unsigned_long_int mt_random();
 
@@ -118,7 +119,7 @@ extern "C" void FORTRAN_NAME(star_maker2)(int *nx, int *ny, int *nz,
                int *usedust,
                int *usedustspecies,
                float *metalc, float *metalo, float *metalmg,
-               float *metalsi, float *metalfe,
+               float *metalsi, float *metalfe, float *metalother,
                float *dustsil, float *dustmg, float *dustfe, float *dustc,
                int *usetracer, int *usetracerwithstarform, int *numtracer,
                float *tracer1, float *tracer2, float *tracer3, float *tracer4,
@@ -341,13 +342,17 @@ extern "C" void FORTRAN_NAME(star_feedback2)(int *nx, int *ny, int *nz,
         int *usedust,
         int *usedustspecies,
         float *metalc, float *metalo, float *metalmg,
-        float *metalsi, float *metalfe,
+        float *metalsi, float *metalfe, float *metalother,
         float *dustsil, float *dustmg, float *dustfe, float *dustc,
         float *fc_metal, float *fo_metal, float *fmg_metal,
         float *fsi_metal, float *ffe_metal,
         float *fsil_dust, float *fmg_sil_dust, float *ffe_sil_dust,
         float *fc_dust, float *dustcond,
+        float *fmgsil_mg, float *fmgsil_fe, float *fmgsil_si, float *fmgsil_o,
+        float *ffesil_mg, float *ffesil_fe, float *ffesil_si, float *ffesil_o,
         int *usesnerate, float *sne_rate,
+        int *usemetalchem, int *nmetalspec, int *ici, int *ioi, int *isii,
+        float *metalspec,
         int *usetracer, int *usetracerwithstarfeed, int *numtracer,
         float *tracer1, float *tracer2, float *tracer3, float *tracer4,
         float *tracer5, float *tracer6, float *tracer7, float *tracer8);
@@ -593,6 +598,23 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
 			      float dtLevelAbove, float TopGridTimeStep)
 {
 
+  /* Clear stellar feedback when that feedback pass is off. Otherwise
+     Grackle reapplies the last stored (e.g. restart) events at every
+     chemistry call. */
+
+  if (UseSNeRateField && MyProcessorNumber == ProcessorNumber &&
+      NumberOfBaryonFields > 0 &&
+      (!STARFEED_METHOD(NORMAL_STAR) || StarFeedbackUseTabularYields)) {
+    int SNeRateNum = FindField(SNeRate, FieldType, NumberOfBaryonFields);
+    if (SNeRateNum == -1)
+      ENZO_FAIL("UseSNeRateField = 1 but SNeRate field is missing.\n");
+    int SNeSize = 1;
+    for (int dim = 0; dim < GridRank; dim++)
+      SNeSize *= GridDimension[dim];
+    for (int i = 0; i < SNeSize; i++)
+      BaryonField[SNeRateNum][i] = 0.0;
+  }
+
   if (!StarParticleCreation && !StarParticleFeedback)
     return SUCCESS;
 
@@ -741,11 +763,13 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
  
   /* Convert the species densities into fractional densities (i.e. divide
      by total baryonic density).  At the end we will multiply by the new
-     density so that species fractions are maintained. */
+     density so that species fractions are maintained. The Grackle metal
+     chemistry species are included while that network is active. */
  
   for (field = 0; field < NumberOfBaryonFields; field++)
     if ((FieldType[field] >= ElectronDensity && FieldType[field] <= ExtraType1) ||
-	FieldType[field] == MetalSNIaDensity || FieldType[field] == MetalSNIIDensity)
+	FieldType[field] == MetalSNIaDensity || FieldType[field] == MetalSNIIDensity ||
+	(UseMetalChemistry && FieldTypeIsMetalChemistrySpecies(FieldType[field])))
 #ifdef EMISSIVITY
       /* 
          it used to be set to  FieldType[field] < GravPotential if Geoffrey's Emissivity0
@@ -816,7 +840,7 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
     BaryonField[DustDensityNum] : BaryonField[DensNum];
 
   int MetalCNum = -1, MetalONum = -1, MetalMgNum = -1,
-      MetalSiNum = -1, MetalFeNum = -1;
+      MetalSiNum = -1, MetalFeNum = -1, MetalOtherNum = -1;
   int DustMgNum = -1, DustFeNum = -1, DustCNum = -1;
   float *DustTotalScratch = NULL, *DustSilScratch = NULL;
 
@@ -826,13 +850,14 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
     MetalMgNum = FindField(MetalDensityMagnesium,  FieldType, NumberOfBaryonFields);
     MetalSiNum = FindField(MetalDensitySilicon,    FieldType, NumberOfBaryonFields);
     MetalFeNum = FindField(MetalDensityIron,       FieldType, NumberOfBaryonFields);
+    MetalOtherNum = FindField(MetalDensityOther,   FieldType, NumberOfBaryonFields);
     DustMgNum  = FindField(DustDensityMgSilicate,  FieldType, NumberOfBaryonFields);
     DustFeNum  = FindField(DustDensityFeSilicate,  FieldType, NumberOfBaryonFields);
     DustCNum   = FindField(DustDensityCarbonaceous, FieldType, NumberOfBaryonFields);
 
     if (MetalCNum == -1 || MetalONum == -1 ||
         MetalMgNum == -1 || MetalSiNum == -1 || MetalFeNum == -1 ||
-        DustMgNum == -1 || DustFeNum == -1 || DustCNum == -1)
+        MetalOtherNum == -1 || DustMgNum == -1 || DustFeNum == -1 || DustCNum == -1)
       ENZO_FAIL("UseDustSpeciesTrack = 1 but a required dust/species field is missing.\n");
 
     DustTotalScratch = new float[size];
@@ -845,10 +870,28 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
   float *MetalMgPtr = (MetalMgNum != -1) ? BaryonField[MetalMgNum] : BaryonField[DensNum];
   float *MetalSiPtr = (MetalSiNum != -1) ? BaryonField[MetalSiNum] : BaryonField[DensNum];
   float *MetalFePtr = (MetalFeNum != -1) ? BaryonField[MetalFeNum] : BaryonField[DensNum];
+  float *MetalOtherPtr = (MetalOtherNum != -1) ? BaryonField[MetalOtherNum] : BaryonField[DensNum];
   float *DustSilPtr = (UseDustSpeciesTrack) ? DustSilScratch : BaryonField[DensNum];
   float *DustMgPtr  = (DustMgNum  != -1) ? BaryonField[DustMgNum]  : BaryonField[DensNum];
   float *DustFePtr  = (DustFeNum  != -1) ? BaryonField[DustFeNum]  : BaryonField[DensNum];
   float *DustCPtr   = (DustCNum   != -1) ? BaryonField[DustCNum]   : BaryonField[DensNum];
+
+  /* Grackle metal chemistry: star_feedback2 gets the 19 species (mass
+     fractions here, like the primordial species) in one scratch array,
+     filled just before the call and copied back right after it. */
+  float *MetalChemScratch = NULL;
+  int MetalChemNum[NUM_METAL_CHEMISTRY_SPECIES];
+  int NumMetalChemSpecies = NUM_METAL_CHEMISTRY_SPECIES;
+  int MetalChemCIIndex  = MC_CI  + 1;   /* 1-based indices for Fortran */
+  int MetalChemOIIndex  = MC_OI  + 1;
+  int MetalChemSiIIndex = MC_SiI + 1;
+  if (UseMetalChemistry) {
+    if (IdentifyMetalChemistrySpeciesFields(MetalChemNum) == FAIL)
+      ENZO_FAIL("Error in grid->IdentifyMetalChemistrySpeciesFields.\n");
+    MetalChemScratch = new float[NUM_METAL_CHEMISTRY_SPECIES * size];
+  }
+  float *MetalChemPointer = (MetalChemScratch != NULL) ?
+    MetalChemScratch : BaryonField[DensNum];
 
   /* The scratch totals are refilled immediately before each Fortran call
      that reads them, because earlier calls (e.g. star_maker2 scaling the
@@ -1044,7 +1087,7 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
        &StarMakerStoreInitialMass, tg->ParticleInitialMass,
        &ActiveDustField,
        &UseDustSpeciesTrack,
-       MetalCPtr, MetalOPtr, MetalMgPtr, MetalSiPtr, MetalFePtr,
+       MetalCPtr, MetalOPtr, MetalMgPtr, MetalSiPtr, MetalFePtr, MetalOtherPtr,
        DustSilPtr, DustMgPtr, DustFePtr, DustCPtr,
        &UseTracerFluid, &UseTracerFluidWithStarFormation, &NumberOfTracerFluidFields,
        TracerFluid01Pointer, TracerFluid02Pointer, TracerFluid03Pointer, TracerFluid04Pointer,
@@ -1798,6 +1841,10 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
         BaryonField[SNeRateNum] : BaryonField[DensNum];
 
       float DustCondensationEfficiency = 0.15;
+      /* Element mass fractions (Mg, Fe, Si, O) of Mg-silicate (Mg2SiO4)
+         and Fe-silicate (Fe2SiO4), the ones Grackle's grain growth uses. */
+      float MgSilicateFrac[4], FeSilicateFrac[4];
+      DustSilicateComposition(MgSilicateFrac, FeSilicateFrac);
 #if defined(USE_GRACKLE) && defined(GRACKLE_NEW_DUST_MODEL)
       DustCondensationEfficiency =
         (float) grackle_data->dust_condensation_eff;
@@ -1819,6 +1866,11 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
       float SolarMetalFracMg = SOLAR_METAL_FRACTION_MG;
       float SolarMetalFracSi = SOLAR_METAL_FRACTION_SI;
       float SolarMetalFracFe = SOLAR_METAL_FRACTION_FE;
+
+      if (UseMetalChemistry)
+        for (int isp = 0; isp < NUM_METAL_CHEMISTRY_SPECIES; isp++)
+          for (i = 0; i < size; i++)
+            MetalChemScratch[isp*size + i] = BaryonField[MetalChemNum[isp]][i];
 
       FORTRAN_NAME(star_feedback2)(
        GridDimension, GridDimension+1, GridDimension+2,
@@ -1844,7 +1896,7 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
        &CRModel, &CRFeedback, (CRModel?BaryonField[CRNum]:NULL),
        &ActiveDustField,
        &UseDustSpeciesTrack,
-       MetalCPtr, MetalOPtr, MetalMgPtr, MetalSiPtr, MetalFePtr,
+       MetalCPtr, MetalOPtr, MetalMgPtr, MetalSiPtr, MetalFePtr, MetalOtherPtr,
        DustSilPtr, DustMgPtr, DustFePtr, DustCPtr,
        &SolarMetalFracC, &SolarMetalFracO,
        &SolarMetalFracMg, &SolarMetalFracSi,
@@ -1853,10 +1905,22 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
        &InitialDustFeSilicateFraction,
        &InitialDustCarbonaceousFraction,
        &DustCondensationEfficiency,
+       &MgSilicateFrac[0], &MgSilicateFrac[1],
+       &MgSilicateFrac[2], &MgSilicateFrac[3],
+       &FeSilicateFrac[0], &FeSilicateFrac[1],
+       &FeSilicateFrac[2], &FeSilicateFrac[3],
        &UseSNeRateField, SNeRatePointer,
+       &UseMetalChemistry, &NumMetalChemSpecies,
+       &MetalChemCIIndex, &MetalChemOIIndex, &MetalChemSiIIndex,
+       MetalChemPointer,
        &UseTracerFluid, &UseTracerFluidWithStellarFeedback, &NumberOfTracerFluidFields,
        TracerFluid01Pointer, TracerFluid02Pointer, TracerFluid03Pointer, TracerFluid04Pointer,
        TracerFluid05Pointer, TracerFluid06Pointer, TracerFluid07Pointer, TracerFluid08Pointer);
+
+      if (UseMetalChemistry)
+        for (int isp = 0; isp < NUM_METAL_CHEMISTRY_SPECIES; isp++)
+          for (i = 0; i < size; i++)
+            BaryonField[MetalChemNum[isp]][i] = MetalChemScratch[isp*size + i];
    }
   } // end: if NORMAL_STAR
  
@@ -2432,7 +2496,8 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
  
   for (field = 0; field < NumberOfBaryonFields; field++) {
     if ((FieldType[field] >= ElectronDensity && FieldType[field] <= ExtraType1) ||
-	FieldType[field] == MetalSNIaDensity || FieldType[field] == MetalSNIIDensity) {
+	FieldType[field] == MetalSNIaDensity || FieldType[field] == MetalSNIIDensity ||
+	(UseMetalChemistry && FieldTypeIsMetalChemistrySpecies(FieldType[field]))) {
 #ifdef EMISSIVITY
       /* 
          it used to be set to  FieldType[field] < GravPotential if Geoffrey's Emissivity0
@@ -2460,6 +2525,7 @@ int grid::StarParticleHandler(HierarchyEntry* SubgridPointer, int level,
   delete [] dmfield;
   delete [] DustTotalScratch;
   delete [] DustSilScratch;
+  delete [] MetalChemScratch;
   delete [] BaryonField[NumberOfBaryonFields];   // refinement flag field
   BaryonField[NumberOfBaryonFields] = NULL;
  

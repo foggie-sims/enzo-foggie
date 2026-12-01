@@ -36,9 +36,7 @@ int grid::InitializeUniformGrid(float UniformDensity,
 
   int DeNum, HINum, HIINum, HeINum, HeIINum, HeIIINum, HMNum, H2INum, H2IINum,
     DINum, DIINum, HDINum, MetalNum, MetalIaNum, B1Num, B2Num, B3Num, PhiNum, CRNum,
-    MetalIINum, MetalAGBNum, MetalNSMNum, DustNum, SNeRateNum;
-  int MetalCNum, MetalONum, MetalMgNum, MetalSiNum, MetalFeNum,
-    DustMgNum, DustFeNum, DustCNum;
+    MetalIINum, MetalAGBNum, MetalNSMNum, SNeRateNum;
 
   int CINum, CIINum, OINum, OIINum, SiINum, SiIINum, SiIIINum, CHINum, CH2INum, 
     CH3IINum, C2INum, COINum, HCOIINum, OHINum, H2OINum, O2INum;
@@ -126,18 +124,28 @@ int grid::InitializeUniformGrid(float UniformDensity,
   /* With UseDustSpeciesTrack the bulk dust density (and the silicate sum)
      are not carried as fields; they are derived from the species on demand. */
   if (UseDustDensityField && !UseDustSpeciesTrack)
-    FieldType[DustNum = NumberOfBaryonFields++] = DustDensity;
+    FieldType[NumberOfBaryonFields++] = DustDensity;
   if (UseSNeRateField)
     FieldType[SNeRateNum = NumberOfBaryonFields++] = SNeRate;
   if (UseDustSpeciesTrack) {
-    FieldType[MetalCNum  = NumberOfBaryonFields++] = MetalDensityCarbon;
-    FieldType[MetalONum  = NumberOfBaryonFields++] = MetalDensityOxygen;
-    FieldType[MetalMgNum = NumberOfBaryonFields++] = MetalDensityMagnesium;
-    FieldType[MetalSiNum = NumberOfBaryonFields++] = MetalDensitySilicon;
-    FieldType[MetalFeNum = NumberOfBaryonFields++] = MetalDensityIron;
-    FieldType[DustMgNum  = NumberOfBaryonFields++] = DustDensityMgSilicate;
-    FieldType[DustFeNum  = NumberOfBaryonFields++] = DustDensityFeSilicate;
-    FieldType[DustCNum   = NumberOfBaryonFields++] = DustDensityCarbonaceous;
+    FieldType[NumberOfBaryonFields++] = MetalDensityCarbon;
+    FieldType[NumberOfBaryonFields++] = MetalDensityOxygen;
+    FieldType[NumberOfBaryonFields++] = MetalDensityMagnesium;
+    FieldType[NumberOfBaryonFields++] = MetalDensitySilicon;
+    FieldType[NumberOfBaryonFields++] = MetalDensityIron;
+    FieldType[NumberOfBaryonFields++] = DustDensityMgSilicate;
+    FieldType[NumberOfBaryonFields++] = DustDensityFeSilicate;
+    FieldType[NumberOfBaryonFields++] = DustDensityCarbonaceous;
+    FieldType[NumberOfBaryonFields++] = MetalDensityOther;
+  }
+  /* Grackle metal chemistry: 19 metal species (MetalChemistrySpecies.h).
+     Every field group appended from here on checks the capacity before
+     it writes (CheckBaryonFieldCapacity). */
+  if (UseMetalChemistry) {
+    this->CheckBaryonFieldCapacity(NUM_METAL_CHEMISTRY_SPECIES,
+                                   "metal chemistry species");
+    for (int isp = 0; isp < NUM_METAL_CHEMISTRY_SPECIES; isp++)
+      FieldType[NumberOfBaryonFields++] = MetalChemistrySpeciesTypes[isp];
   }
 
   // Simon glover's chemistry models (there are several)
@@ -203,6 +211,7 @@ int grid::InitializeUniformGrid(float UniformDensity,
 
   if(UseTracerFluid){ /* if you add more tracer fluid fields make sure to update
 			 MAX_NUMBER_OF_TRACER_FIELDS in macros_and_parameters.h */
+    this->CheckBaryonFieldCapacity(min(NumberOfTracerFluidFields, 8), "tracer fluids");
     if(NumberOfTracerFluidFields >= 1) FieldType[TF01Num = NumberOfBaryonFields++] = TracerFluidField01Density;
     if(NumberOfTracerFluidFields >= 2) FieldType[TF02Num = NumberOfBaryonFields++] = TracerFluidField02Density;
     if(NumberOfTracerFluidFields >= 3) FieldType[TF03Num = NumberOfBaryonFields++] = TracerFluidField03Density;
@@ -341,48 +350,10 @@ int grid::InitializeUniformGrid(float UniformDensity,
       }
     } // if(TestProblemData.UseMetallicityField)
 
-    // dust density field: initialize as fraction of gas density
-    if (UseDustDensityField && !UseDustSpeciesTrack) {
-      if (TestProblemData.UseMetallicityField)
-        BaryonField[DustNum][i] = InitialDustToGasRatio * UniformDensity;
-      else
-        BaryonField[DustNum][i] = tiny_number;
-    }
-
     // Startup-only zero of the SN-event count field; the per-cycle
     // reset happens at the top of star_feedback2.
     if (UseSNeRateField)
       BaryonField[SNeRateNum][i] = 0.0;
-
-    /* Species-resolved dust tracking: seed dust species from the bulk dust
-       budget (InitialDustToGasRatio * UniformDensity, computed per cell; the
-       bulk field itself is not carried) and gas-phase element fields from
-       metal_density. */
-    if (UseDustSpeciesTrack) {
-      if (TestProblemData.UseMetallicityField) {
-        float fsil_mg = InitialDustSilicateFraction * InitialDustMgSilicateFraction;
-        float fsil_fe = InitialDustSilicateFraction * InitialDustFeSilicateFraction;
-        float dustseed = InitialDustToGasRatio * UniformDensity;
-        BaryonField[DustMgNum][i]  = fsil_mg * dustseed;
-        BaryonField[DustFeNum][i]  = fsil_fe * dustseed;
-        BaryonField[DustCNum][i]   = InitialDustCarbonaceousFraction *
-                                     dustseed;
-        BaryonField[MetalCNum][i]  = SOLAR_METAL_FRACTION_C    * BaryonField[MetalNum][i];
-        BaryonField[MetalONum][i]  = SOLAR_METAL_FRACTION_O    * BaryonField[MetalNum][i];
-        BaryonField[MetalMgNum][i] = SOLAR_METAL_FRACTION_MG * BaryonField[MetalNum][i];
-        BaryonField[MetalSiNum][i] = SOLAR_METAL_FRACTION_SI   * BaryonField[MetalNum][i];
-        BaryonField[MetalFeNum][i] = SOLAR_METAL_FRACTION_FE      * BaryonField[MetalNum][i];
-      } else {
-        BaryonField[DustMgNum][i]  = tiny_number;
-        BaryonField[DustFeNum][i]  = tiny_number;
-        BaryonField[DustCNum][i]   = tiny_number;
-        BaryonField[MetalCNum][i]  = tiny_number;
-        BaryonField[MetalONum][i]  = tiny_number;
-        BaryonField[MetalMgNum][i] = tiny_number;
-        BaryonField[MetalSiNum][i] = tiny_number;
-        BaryonField[MetalFeNum][i] = tiny_number;
-      }
-    }
 
         // simon glover chemistry stuff
     if(TestProblemData.GloverChemistryModel){
@@ -470,5 +441,65 @@ int grid::InitializeUniformGrid(float UniformDensity,
 	  }
   }  // if(UseMHDCT == TRUE)
 
+  InitializeDustAndMetalSpecies();
   return SUCCESS;
+}
+
+/* Seed from the current gas and metal profiles, including ghost zones.
+   Call again after a problem initializer changes either profile. */
+void grid::InitializeDustAndMetalSpecies()
+{
+  if (!UseDustDensityField && !UseDustSpeciesTrack)
+    return;
+
+  const int size = GetGridSize();
+  const float *density = AccessDensity();
+  const float *metal = AccessMetallicity();
+  const struct { int type; float fraction; } grains[] = {
+    {DustDensity, 1.0},
+    {DustDensityMgSilicate, InitialDustSilicateFraction * InitialDustMgSilicateFraction},
+    {DustDensityFeSilicate, InitialDustSilicateFraction * InitialDustFeSilicateFraction},
+    {DustDensityCarbonaceous, InitialDustCarbonaceousFraction}
+  };
+  for (size_t g = 0; g < sizeof(grains)/sizeof(grains[0]); g++) {
+    int field = FindField(grains[g].type, FieldType, NumberOfBaryonFields);
+    if (field < 0)  // grids carry either bulk dust or the three grain species
+      continue;
+    for (int i = 0; i < size; i++)
+      BaryonField[field][i] = metal ?
+        grains[g].fraction * (InitialDustToGasRatio * density[i]) : tiny_number;
+  }
+
+  if (!UseDustSpeciesTrack)
+    return;
+
+  const struct { int type; double fraction; int neutralSpecies; } elements[] = {
+    {MetalDensityCarbon,    SOLAR_METAL_FRACTION_C,     MC_CI},
+    {MetalDensityOxygen,    SOLAR_METAL_FRACTION_O,     MC_OI},
+    {MetalDensityMagnesium, SOLAR_METAL_FRACTION_MG,    -1},
+    {MetalDensitySilicon,   SOLAR_METAL_FRACTION_SI,    MC_SiI},
+    {MetalDensityIron,      SOLAR_METAL_FRACTION_FE,    -1},
+    {MetalDensityOther,     SOLAR_METAL_FRACTION_OTHER, -1}
+  };
+  const float *neutral[NUM_METAL_CHEMISTRY_SPECIES] = {NULL};
+  for (size_t e = 0; e < sizeof(elements)/sizeof(elements[0]); e++) {
+    int field = FindField(elements[e].type, FieldType, NumberOfBaryonFields);
+    if (field < 0)
+      ENZO_FAIL("Missing tracked metal field during initialization.");
+    float *component = BaryonField[field];
+    for (int i = 0; i < size; i++)
+      component[i] = metal ? elements[e].fraction * metal[i] : tiny_number;
+    if (elements[e].neutralSpecies >= 0)
+      neutral[elements[e].neutralSpecies] = component;
+  }
+
+  // Start C, O and Si as neutral atoms. All other network species start
+  // at the floor.
+  if (UseMetalChemistry) {
+    int species[NUM_METAL_CHEMISTRY_SPECIES];
+    IdentifyMetalChemistrySpeciesFields(species);
+    for (int s = 0; s < NUM_METAL_CHEMISTRY_SPECIES; s++)
+      for (int i = 0; i < size; i++)
+        BaryonField[species[s]][i] = neutral[s] ? neutral[s][i] : tiny_number;
+  }
 }

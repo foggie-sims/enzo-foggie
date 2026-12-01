@@ -27,6 +27,22 @@
 #include "GridList.h"
 #include "ExternalBoundary.h"
 #include "Grid.h"
+
+int ConsistentMetalDensity(float *colslice, int NumberOfColours, int colnum[],
+                           int FieldType[], int idim, int jdim,
+                           int i1, int i2, int j1, int j2, int active,
+                           double volume);
+int ConsistentMetalFaceStates(float *colls, float *colrs,
+                              const float *colslice, const float *density,
+                              const float *pressure, const float *velocity,
+                              const float *dx, const float *flatten,
+                              int NumberOfColours, int colnum[], int FieldType[],
+                              int idim, int jdim, int istart, int iend,
+                              int jstart, int jend, float dt, float gamma,
+                              int pressure_free, int ordinary_flattening);
+int ConsistentMetalColourFluxes(float *colf, int NumberOfColours, int colnum[],
+                                int FieldType[], int idim, int jdim,
+                                int istart, int iend);
 #include "euler_sweep.h"
 //#include "fortran.def"
 
@@ -204,6 +220,25 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
 			   &dtFixed, &Gamma, &PPMDiffusionParameter,
 			   &PPMFlatteningParameter, diffcoef, flatten);
 
+  /* Species-resolved dust tracking: set Metal_Density to the sum of its
+     six components on the whole slice before the reconstruction
+     (ConsistentMetalColourFluxes.C). */
+
+  double MetalCellVolume = 1.0;
+  for (int d = 0; d < GridRank; d++)
+    MetalCellVolume *= CellWidth[d][0];
+  if (UseDustSpeciesTrack && NumberOfColours > 0) {
+    if (ReconstructionMethod != PPM)
+      ENZO_FAIL("UseDustSpeciesTrack requires PPM reconstruction.\n");
+    if (ConsistentMetalDensity(colslice, NumberOfColours, colnum, FieldType,
+                               GridDimension[0], GridDimension[1],
+                               GridStartIndex[0], GridEndIndex[0],
+                               GridStartIndex[1], GridEndIndex[1],
+                               k >= GridStartIndex[2] && k <= GridEndIndex[2],
+                               MetalCellVolume) == FAIL)
+      ENZO_FAIL("Negative or non-finite metal component before the x sweep.\n");
+  }
+
   /* Compute Eulerian left and right states at zone edges via interpolation */
 
   if (ReconstructionMethod == PPM)
@@ -217,6 +252,20 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
 			   &dtFixed, &Gamma, &PressureFree, 
 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
 			   wls, wrs, &NumberOfColours, colslice, colls, colrs);
+
+  /* Species-resolved dust tracking: rebuild the six component face states
+     from their reconstructed mass fractions, so that they sum to the metal
+     face state. */
+
+  if (UseDustSpeciesTrack && NumberOfColours > 0)
+    if (ConsistentMetalFaceStates(colls, colrs, colslice, dslice, pslice, uslice,
+                                  CellWidthTemp[0], flatten, NumberOfColours,
+                                  colnum, FieldType,
+                                  GridDimension[0], GridDimension[1],
+                                  GridStartIndex[0], GridEndIndex[0], js-1, je-1,
+                                  dtFixed, Gamma, PressureFree,
+                                  PPMFlatteningParameter) == FAIL)
+      ENZO_FAIL("Invalid metal fraction reconstruction in the x sweep.\n");
 
   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
 
@@ -284,6 +333,15 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
 
   } // ENDCASE
 
+  /* Species-resolved dust tracking: the metal flux is the sum of its six
+     component fluxes. */
+
+  if (UseDustSpeciesTrack && NumberOfColours > 0)
+    if (ConsistentMetalColourFluxes(colf, NumberOfColours, colnum, FieldType,
+                                    GridDimension[0], GridDimension[1],
+                                    GridStartIndex[0], GridEndIndex[0]) == FAIL)
+      ENZO_FAIL("Missing metal component colour in the x sweep.\n");
+
   /* Compute Eulerian fluxes and update zone-centered quantities */
 
   FORTRAN_NAME(euler)(dslice, eslice, grslice, geslice, uslice, vslice, wslice,
@@ -294,6 +352,18 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
 		      df, ef, uf, vf, wf, gef, ges,
 		      &NumberOfColours, colslice, colf, &SmallRho);
+
+  /* Species-resolved dust tracking: euler floors each colour on its own,
+     so set Metal_Density to the sum of its six components again. */
+
+  if (UseDustSpeciesTrack && NumberOfColours > 0)
+    if (ConsistentMetalDensity(colslice, NumberOfColours, colnum, FieldType,
+                               GridDimension[0], GridDimension[1],
+                               GridStartIndex[0], GridEndIndex[0],
+                               GridStartIndex[1], GridEndIndex[1],
+                               k >= GridStartIndex[2] && k <= GridEndIndex[2],
+                               MetalCellVolume) == FAIL)
+      ENZO_FAIL("Negative or non-finite metal component after the x sweep.\n");
 
   /* If necessary, recompute the pressure to correctly set ge and e */
 

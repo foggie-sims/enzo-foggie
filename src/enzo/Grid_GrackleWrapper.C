@@ -146,6 +146,12 @@ int grid::GrackleWrapper()
     ENZO_FAIL("Metal cooling is on, but no metal field present.");
   }
 
+  /* With species-resolved dust tracking the metal density is the sum of
+     its six components (grid::SpeciesConsistent below), which would leave
+     out a separate SN_Colour field. */
+  if (UseDustSpeciesTrack && SNColourNum != -1)
+    ENZO_FAIL("UseDustSpeciesTrack = 1 cannot be used with an SN_Colour field.\n");
+
   /* If both metal fields (Pop I/II and III) exist, create a field
      that contains their sum */
 
@@ -164,6 +170,13 @@ int grid::GrackleWrapper()
     else if (SNColourNum != -1)
       MetalPointer = BaryonField[SNColourNum];
   } // ENDELSE both metal types
+
+  /* Species-resolved dust tracking: the metal density Grackle sees is the
+     sum of C, O, Mg, Si, Fe and the other metals. grid::SpeciesConsistent
+     also applies the cap below, scaling the six down with it. */
+  if (UseDustSpeciesTrack && MetalPointer != NULL)
+    if (this->SpeciesConsistent(MetalPointer) == FAIL)
+      ENZO_FAIL("Error in grid->SpeciesConsistent.\n");
 
   /*
     Cap the metal density at 90% of the gas density.
@@ -217,6 +230,10 @@ int grid::GrackleWrapper()
 
   /* set up grackle fields object */
   grackle_field_data my_fields;
+
+  /* NULL every field pointer first, so that a field Enzo does not supply
+     is never left uninitialized. */
+  gr_initialize_field_data(&my_fields);
 
   my_fields.grid_rank = (Eint32) GridRank;
   my_fields.grid_dimension = g_grid_dimension;
@@ -305,8 +322,8 @@ int grid::GrackleWrapper()
   my_fields.specific_heating_rate   = specific_heating_rate;
 
 #ifdef GRACKLE_NEW_DUST_MODEL
-  /* Per-cell SN rate field (use_sne_field = 1). The
-     field is populated by star_feedback2 each timestep as SNe-per-cell. */
+  /* SN rate field (use_sne_field = 1). The field is populated by
+     star_feedback2 each timestep as SNe per code volume. */
   if (UseSNeRateField) {
     int SNeRateNum = FindField(SNeRate, FieldType, NumberOfBaryonFields);
     if (SNeRateNum == -1)
@@ -318,6 +335,33 @@ int grid::GrackleWrapper()
 
   /* Per-cell dust destruction timescale field (use_tau_dest_field = 1) — NULL if not used */
   my_fields.tau_dest  = NULL;
+
+  /* Grackle non-equilibrium metal chemistry (metal_chemistry = 1): the 19
+     metal species, in Grackle's order (MetalChemistrySpecies.h). */
+  if (UseMetalChemistry) {
+    int MetalChemNum[NUM_METAL_CHEMISTRY_SPECIES];
+    if (IdentifyMetalChemistrySpeciesFields(MetalChemNum) == FAIL)
+      ENZO_FAIL("Error in grid->IdentifyMetalChemistrySpeciesFields.\n");
+    my_fields.CI_density     = BaryonField[MetalChemNum[MC_CI]];
+    my_fields.CII_density    = BaryonField[MetalChemNum[MC_CII]];
+    my_fields.CO_density     = BaryonField[MetalChemNum[MC_CO]];
+    my_fields.CO2_density    = BaryonField[MetalChemNum[MC_CO2]];
+    my_fields.OI_density     = BaryonField[MetalChemNum[MC_OI]];
+    my_fields.OH_density     = BaryonField[MetalChemNum[MC_OH]];
+    my_fields.H2O_density    = BaryonField[MetalChemNum[MC_H2O]];
+    my_fields.O2_density     = BaryonField[MetalChemNum[MC_O2]];
+    my_fields.SiI_density    = BaryonField[MetalChemNum[MC_SiI]];
+    my_fields.SiOI_density   = BaryonField[MetalChemNum[MC_SiOI]];
+    my_fields.SiO2I_density  = BaryonField[MetalChemNum[MC_SiO2I]];
+    my_fields.CH_density     = BaryonField[MetalChemNum[MC_CH]];
+    my_fields.CH2_density    = BaryonField[MetalChemNum[MC_CH2]];
+    my_fields.COII_density   = BaryonField[MetalChemNum[MC_COII]];
+    my_fields.OII_density    = BaryonField[MetalChemNum[MC_OII]];
+    my_fields.OHII_density   = BaryonField[MetalChemNum[MC_OHII]];
+    my_fields.H2OII_density  = BaryonField[MetalChemNum[MC_H2OII]];
+    my_fields.H3OII_density  = BaryonField[MetalChemNum[MC_H3OII]];
+    my_fields.O2II_density   = BaryonField[MetalChemNum[MC_O2II]];
+  }
 #endif
 
 #ifdef TRANSFER

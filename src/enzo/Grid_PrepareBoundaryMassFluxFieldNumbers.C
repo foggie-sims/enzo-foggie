@@ -104,8 +104,9 @@ int grid::PrepareBoundaryMassFluxFieldNumbers(){
   if (Galaxy2ColourNum != -1) BoundaryMassFluxFieldNumbers[count++] = Galaxy2ColourNum;
   if (DustDensityNum   != -1) BoundaryMassFluxFieldNumbers[count++] = DustDensityNum;
 
-  /* Species-resolved dust tracking: 5 gas-phase elements + 3 dust species
-     (the bulk and silicate dust sums are not carried as fields). */
+  /* Species-resolved dust tracking: 5 gas-phase elements, the other metals
+     and 3 dust species (the bulk and silicate dust sums are not carried as
+     fields). */
   if (UseDustSpeciesTrack) {
     int MetalCNum  = FindField(MetalDensityCarbon,     FieldType, NumberOfBaryonFields);
     int MetalONum  = FindField(MetalDensityOxygen,     FieldType, NumberOfBaryonFields);
@@ -115,6 +116,8 @@ int grid::PrepareBoundaryMassFluxFieldNumbers(){
     int DustMgNum  = FindField(DustDensityMgSilicate,  FieldType, NumberOfBaryonFields);
     int DustFeNum  = FindField(DustDensityFeSilicate,  FieldType, NumberOfBaryonFields);
     int DustCNum   = FindField(DustDensityCarbonaceous,FieldType, NumberOfBaryonFields);
+    int MetalOtherNum = FindField(MetalDensityOther,   FieldType, NumberOfBaryonFields);
+    if (MetalOtherNum != -1) BoundaryMassFluxFieldNumbers[count++] = MetalOtherNum;
     if (MetalCNum  != -1) BoundaryMassFluxFieldNumbers[count++] = MetalCNum;
     if (MetalONum  != -1) BoundaryMassFluxFieldNumbers[count++] = MetalONum;
     if (MetalMgNum != -1) BoundaryMassFluxFieldNumbers[count++] = MetalMgNum;
@@ -123,6 +126,15 @@ int grid::PrepareBoundaryMassFluxFieldNumbers(){
     if (DustMgNum  != -1) BoundaryMassFluxFieldNumbers[count++] = DustMgNum;
     if (DustFeNum  != -1) BoundaryMassFluxFieldNumbers[count++] = DustFeNum;
     if (DustCNum   != -1) BoundaryMassFluxFieldNumbers[count++] = DustCNum;
+  }
+
+  /* Grackle metal chemistry: 19 metal species advected as colours. */
+  if (UseMetalChemistry) {
+    int MetalChemNum[NUM_METAL_CHEMISTRY_SPECIES];
+    if (IdentifyMetalChemistrySpeciesFields(MetalChemNum) == FAIL)
+      ENZO_FAIL("Error in grid->IdentifyMetalChemistrySpeciesFields.\n");
+    for (int isp = 0; isp < NUM_METAL_CHEMISTRY_SPECIES; isp++)
+      BoundaryMassFluxFieldNumbers[count++] = MetalChemNum[isp];
   }
 
   return SUCCESS;
